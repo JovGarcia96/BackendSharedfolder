@@ -1,0 +1,6 @@
+@BackendSharedfolder_HostAddress = http://localhost:5082
+
+GET {{BackendSharedfolder_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

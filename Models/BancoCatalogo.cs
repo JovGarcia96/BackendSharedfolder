@@ -3,11 +3,12 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BackendSharedfolder.Models
 {
+    [Table("bancos_catalogo")]
     public class BancoCatalogo
     {
         [Key]
-    [Column("id")]
-        public int Id_BancoCatalogo{ get; set; }
+        [Column("id")]
+        public int Id_BancoCatalogo { get; set; }
 
         [Required, MaxLength(200)]
         [Column("nombre_banco")]

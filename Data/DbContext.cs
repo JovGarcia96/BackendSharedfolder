@@ -90,6 +90,8 @@ namespace BackendSharedfolder.Data
         public DbSet<RecursoSistema> RecursosSistema { get; set; }
         public DbSet<Respaldo> Respaldos { get; set; }
         public DbSet<AuditoriaConfiguracion> AuditoriaConfiguraciones { get; set; }
+        public IEnumerable<object> Dominio { get; internal set; }
+        public IEnumerable<object> BancoCatalogo { get; internal set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -139,6 +141,67 @@ namespace BackendSharedfolder.Data
                       .HasForeignKey(e => e.NivelAccesoId)
                       .OnDelete(DeleteBehavior.Restrict);
             });
+
+            // ============================================================
+            // 10. DOMINIOS
+            // ============================================================
+            modelBuilder.Entity<Dominio>(entity =>
+            {
+                entity.ToTable("dominios");
+                entity.HasKey(e => e.IdDominios);
+                entity.Property(e => e.IdDominios).HasColumnName("id_dominios").ValueGeneratedOnAdd();
+                entity.Property(e => e.NombreDominio).HasColumnName("nombre_dominio").IsRequired().HasMaxLength(200);
+                entity.HasIndex(e => e.NombreDominio).IsUnique();
+                entity.Property(e => e.Descripcion).HasColumnName("descripcion");
+                entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
+                entity.Property(e => e.Categoria).HasColumnName("categoria").HasMaxLength(100);
+                entity.Property(e => e.GiroComercialId).HasColumnName("giro_comercial_id");
+                entity.Property(e => e.Trafico).HasColumnName("trafico").IsRequired().HasMaxLength(10).HasDefaultValue("medio");
+                entity.Property(e => e.Registrador).HasColumnName("registrador").HasMaxLength(200);
+                entity.Property(e => e.Hosting).HasColumnName("hosting").HasMaxLength(200);
+                entity.Property(e => e.ServidorDns).HasColumnName("servidor_dns").HasMaxLength(500);
+                entity.Property(e => e.IpAddress).HasColumnName("ip_address").HasMaxLength(45);
+                entity.Property(e => e.SslHabilitado).HasColumnName("ssl_habilitado").HasDefaultValue(false);
+                entity.Property(e => e.CertificadoSsl).HasColumnName("certificado_ssl").HasMaxLength(200);
+                entity.Property(e => e.Administrador).HasColumnName("administrador").HasMaxLength(200);
+                entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(200);
+                entity.Property(e => e.Telefono).HasColumnName("telefono").HasMaxLength(20);
+                entity.Property(e => e.FechaVencimiento).HasColumnName("fecha_vencimiento");
+                entity.Property(e => e.FechaRenovacion).HasColumnName("fecha_renovacion");
+                entity.Property(e => e.RequiereRenovacion).HasColumnName("requiere_renovacion").HasDefaultValue(false);
+                entity.Property(e => e.ProximaRenovacion).HasColumnName("proxima_renovacion");
+                entity.Property(e => e.FechaCreacion).HasColumnName("fecha_creacion").HasDefaultValueSql("GETDATE()");
+                entity.Property(e => e.FechaModificacion).HasColumnName("fecha_modificacion").HasDefaultValueSql("GETDATE()");
+
+                entity.HasOne(e => e.GiroComercial)
+                      .WithMany(g => g.Dominios)
+                      .HasForeignKey(e => e.GiroComercialId)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // Configuración GiroDominio (tabla intermedia N:M)
+            modelBuilder.Entity<GiroDominio>(entity =>
+            {
+                entity.ToTable("giros_dominios");
+                entity.HasKey(e => e.IdGirosDominios);
+                entity.Property(e => e.IdGirosDominios).HasColumnName("id_giros_dominios").ValueGeneratedOnAdd();
+                entity.Property(e => e.GiroComercialId).HasColumnName("giro_comercial_id").IsRequired();
+                entity.Property(e => e.DominioId).HasColumnName("dominio_id").IsRequired();
+                entity.Property(e => e.FechaAsignacion).HasColumnName("fecha_asignacion").HasDefaultValueSql("GETDATE()");
+
+                entity.HasIndex(e => new { e.GiroComercialId, e.DominioId }).IsUnique();
+
+                entity.HasOne(e => e.GiroComercial)
+                      .WithMany(g => g.GirosDominios)
+                      .HasForeignKey(e => e.GiroComercialId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Dominio)
+                      .WithMany(d => d.GirosDominios)
+                      .HasForeignKey(e => e.DominioId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
         }
     }
 }

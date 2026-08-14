@@ -10,165 +10,184 @@ namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+   
     public partial class NivelAcesso : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly ILogger<RolController> _logger;
 
-        public NivelAcesso(ApplicationDbContext context)
+        public NivelAcesso(ApplicationDbContext context,ILogger<RolController> logger)
         {
             _context = context;
+            _logger = logger;
         }
 
         // GET: api/NivelesAcceso
+
+        /// <summary>
+        /// Obtener todos los niveles de acceso
+        /// </summary>
+        /// <remarks>
+        /// Este método retorna una lista de todos los niveles que se encuentran activos en el sistema.
+        /// </remarks>
         [HttpGet]
-        public async Task<IEnumerable<NivelAcceso>> Get()
+        public async Task<IActionResult> Get()
         {
-            return await _context.NivelesAcceso
-                .OrderBy(n => n.NumeroNivel)
-                .ToListAsync();
-        }
-
-
-        // POST api/NivelesAcceso
-        [HttpPost]
-        public async Task<ActionResult<NivelAcceso>> Post([FromBody] NivelAccesoDto dto)
-        {
-            // Validar que el nombre no esté vacío
-            if (string.IsNullOrEmpty(dto.Nombre))
-                return BadRequest(new { message = "El nombre del nivel es requerido." });
-
-            // Validar que el número de nivel no exista
-            var existeNumero = await _context.NivelesAcceso
-                .AnyAsync(n => n.NumeroNivel == dto.NumeroNivel && n.Activo);
-
-            if (existeNumero)
-                return BadRequest(new { message = "Ya existe un nivel de acceso con ese número." });
-
-            // Validar que el nombre no exista
-            var existeNombre = await _context.NivelesAcceso
-                .AnyAsync(n => n.Nombre == dto.Nombre && n.Activo);
-
-            if (existeNombre)
-                return BadRequest(new { message = "Ya existe un nivel de acceso con ese nombre." });
-
-            var nivel = new NivelAcceso
+            try
             {
-                Nombre = dto.Nombre,
-                NumeroNivel = dto.NumeroNivel,
-                Descripcion = dto.Descripcion,
-                Activo = dto.Activo,
-                FechaCreacion = DateTime.Now,
-                FechaModificacion = DateTime.Now
-            };
+                var niveles = await _context.NivelesAcceso
+                    .Where(n => n.Activo)
+                    .OrderBy(n => n.NumeroNivel)
+                    .Select(n => new NivelAccesoResponseDto
+                    {
+                        Id_Nivel = n.Id_Nivel,
+                        Nombre = n.Nombre,
+                        NumeroNivel = n.NumeroNivel,
+                        Descripcion = n.Descripcion,
+                        Activo = n.Activo,
+                        FechaCreacion = n.FechaCreacion,
+                        FechaModificacion = n.FechaModificacion
+                    })
+                    .ToListAsync();
 
-            _context.NivelesAcceso.Add(nivel);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(Get), new { id = nivel.Id_Nivel }, nivel);
-        }
-
-        // PUT api/NivelesAcceso/5
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Put(int id, [FromBody] NivelAccesoUpdateDto dto)
-        {
-            // Validar que el nivel exista
-            var existente = await _context.NivelesAcceso.FindAsync(id);
-
-            if (existente == null)
-                return NotFound(new { message = "No se encontró el nivel de acceso." });
-
-            // Validar que esté activo (no se puede editar un registro eliminado lógicamente)
-            if (!existente.Activo)
-                return BadRequest(new { message = "No se puede editar un nivel de acceso inactivo." });
-
-            // Validar que el número de nivel no esté en uso por otro registro
-            if (dto.NumeroNivel.HasValue)
-            {
-                var existeNumero = await _context.NivelesAcceso
-                    .AnyAsync(n => n.NumeroNivel == dto.NumeroNivel.Value && n.Id_Nivel != id && n.Activo);
-
-                if (existeNumero)
-                    return BadRequest(new { message = "Ya existe otro nivel de acceso con ese número." });
-
-                existente.NumeroNivel = dto.NumeroNivel.Value;
+                return Ok(niveles);
             }
-
-            // Validar que el nombre no esté en uso por otro registro
-            if (!string.IsNullOrEmpty(dto.Nombre))
+            catch (Exception ex)
             {
-                var existeNombre = await _context.NivelesAcceso
-                    .AnyAsync(n => n.Nombre == dto.Nombre && n.Id_Nivel != id && n.Activo);
-
-                if (existeNombre)
-                    return BadRequest(new { message = "Ya existe otro nivel de acceso con ese nombre." });
-
-                existente.Nombre = dto.Nombre;
+                _logger.LogError(ex, "Error al obtener niveles de acceso");
+                return StatusCode(500, new { message = "Error interno al obtener los datos.", error = ex.Message });
             }
-
-            if (dto.Descripcion != null)
-                existente.Descripcion = dto.Descripcion;
-
-            existente.FechaModificacion = DateTime.Now;
-
-            await _context.SaveChangesAsync();
-
-            return Ok(new { message = "Nivel de acceso actualizado correctamente.", data = existente });
         }
 
-        // DELETE api/NivelesAcceso/5
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            var nivel = await _context.NivelesAcceso.FindAsync(id);
-
-            if (nivel == null)
-                return NotFound(new { message = "No se encontró el nivel de acceso." });
-
-            if (!nivel.Activo)
-                return BadRequest(new { message = "Este nivel de acceso ya fue eliminado." });
-
-            var rolesUsandoNivel = await _context.Roles
-                .AnyAsync(r => r.NivelAccesoId == id && r.Activo);
-
-            if (rolesUsandoNivel)
-                return BadRequest(new { message = "No se puede eliminar, hay roles activos asignados a este nivel." });
-
-            var usuariosUsandoNivel = await _context.Usuarios
-                .AnyAsync(u => u.NivelAccesoId == id && u.Activo);
-
-            if (usuariosUsandoNivel)
-                return BadRequest(new { message = "No se puede eliminar, hay usuarios activos asignados a este nivel." });
-
-            // Eliminación lógica
-            nivel.Activo = false;
-            nivel.FechaModificacion = DateTime.Now;
-
-            await _context.SaveChangesAsync();
-
-            return Ok(new { message = "Nivel de acceso eliminado correctamente." });
-        }
-
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // GET: api/NivelAcesso/5 (Obtener por ID)
+        // ═══════════════════════════════════════════════════════════════════════════════
         [HttpGet("{id}")]
         public async Task<IActionResult> Get(int id)
         {
-            var nivel = await _context.NivelesAcceso
-                .Where(n => n.Id_Nivel == id)
-                .Select(n => new NivelAccesoResponseDto
+            try
+            {
+                var nivel = await _context.NivelesAcceso
+                    .Where(n => n.Id_Nivel == id)
+                    .Select(n => new NivelAccesoResponseDto
+                    {
+                        Id_Nivel = n.Id_Nivel,
+                        Nombre = n.Nombre,
+                        NumeroNivel = n.NumeroNivel,
+                        Descripcion = n.Descripcion,
+                        Activo = n.Activo,
+                        FechaCreacion = n.FechaCreacion,
+                        FechaModificacion = n.FechaModificacion
+                    })
+                    .FirstOrDefaultAsync();
+
+                if (nivel == null)
+                    return NotFound(new { message = "Nivel de acceso no encontrado." });
+
+                return Ok(nivel);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener nivel {Id}", id);
+                return StatusCode(500, new { message = "Error al buscar el registro.", error = ex.Message });
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // POST: api/NivelAcesso (Crear nuevo)
+        // ═══════════════════════════════════════════════════════════════════════════════
+        [HttpPost]
+        public async Task<IActionResult> Post([FromBody] NivelAccesoDto dto)
+        {
+            try
+            {
+                if (!ModelState.IsValid) return BadRequest(ModelState);
+
+                // Validar duplicado
+                var existe = await _context.NivelesAcceso.AnyAsync(n => n.NumeroNivel == dto.NumeroNivel && n.Activo);
+                if (existe) return BadRequest(new { message = "El número de nivel ya existe." });
+
+                var nivel = new NivelAcceso
                 {
-                    Id_Nivel = n.Id_Nivel,
-                    Nombre = n.Nombre,
-                    NumeroNivel = n.NumeroNivel,
-                    Descripcion = n.Descripcion,
-                    Activo = n.Activo,
-                    FechaCreacion = n.FechaCreacion,
-                    FechaModificacion = n.FechaModificacion
-                })
-                .FirstOrDefaultAsync();
+                    Nombre = dto.Nombre,
+                    NumeroNivel = dto.NumeroNivel,
+                    Descripcion = dto.Descripcion,
+                    Activo = dto.Activo,
+                    FechaCreacion = DateTime.Now,
+                    FechaModificacion = DateTime.Now
+                };
 
-            if (nivel == null)
-                return NotFound(new { message = "No se encontró el nivel de acceso." });
+                _context.NivelesAcceso.Add(nivel);
+                await _context.SaveChangesAsync();
 
-            return Ok(nivel);
+                return CreatedAtAction(nameof(Get), new { id = nivel.Id_Nivel }, new { message = "Creado con éxito", id = nivel.Id_Nivel });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al crear nivel de acceso");
+                return StatusCode(500, new { message = "Error al guardar el registro.", error = ex.Message });
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // PUT: api/NivelAcesso/5 (Actualizar)
+        // ═══════════════════════════════════════════════════════════════════════════════
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Put(int id, [FromBody] NivelAccesoUpdateDto dto)
+        {
+            try
+            {
+                var nivel = await _context.NivelesAcceso.FindAsync(id);
+
+                if (nivel == null) return NotFound(new { message = "Registro no encontrado." });
+                if (!nivel.Activo) return BadRequest(new { message = "No se puede editar un registro inactivo." });
+
+                if (dto.Nombre != null) nivel.Nombre = dto.Nombre;
+                if (dto.NumeroNivel.HasValue) nivel.NumeroNivel = dto.NumeroNivel.Value;
+                if (dto.Descripcion != null) nivel.Descripcion = dto.Descripcion;
+
+                nivel.FechaModificacion = DateTime.Now;
+
+                await _context.SaveChangesAsync();
+                return Ok(new { message = "Actualizado correctamente." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al actualizar nivel {Id}", id);
+                return StatusCode(500, new { message = "Error al actualizar.", error = ex.Message });
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // DELETE: api/NivelAcesso/5 (Baja Lógica)
+        // ═══════════════════════════════════════════════════════════════════════════════
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            try
+            {
+                var nivel = await _context.NivelesAcceso.FindAsync(id);
+
+                if (nivel == null) return NotFound(new { message = "Registro no encontrado." });
+                if (!nivel.Activo) return BadRequest(new { message = "El registro ya está inactivo." });
+
+                // Validar si tiene roles asociados antes de dar de baja
+                var tieneRoles = await _context.Roles.AnyAsync(r => r.NivelAccesoId == id && r.Activo);
+                if (tieneRoles) return BadRequest(new { message = "No se puede eliminar porque tiene roles activos vinculados." });
+
+                nivel.Activo = false;
+                nivel.FechaModificacion = DateTime.Now;
+
+                await _context.SaveChangesAsync();
+                return Ok(new { message = "Baja lógica realizada con éxito." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error en baja lógica de nivel {Id}", id);
+                return StatusCode(500, new { message = "Error al procesar la baja.", error = ex.Message });
+            }
         }
     }
 }
+        
+    

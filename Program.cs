@@ -72,7 +72,7 @@ namespace BackendSharedfolder
 
                     // Agrupación en la barra lateral de ReDoc (x-tagGroups)
                     // Asegúrate de que los nombres en 'tags' coincidan con los [Tags("...")] de tus controladores
-          
+
 
                     return Task.CompletedTask;
                 });
@@ -88,45 +88,86 @@ namespace BackendSharedfolder
 
             // VISTA PROFESIONAL (Estilo Aurum Core)
             app.UseReDoc(options =>
-            {
-                options.SpecUrl = "/openapi/v1.json";
-                options.RoutePrefix = "docs";
-                options.DocumentTitle = "Findrive Summa - API Portal";
+  {
+      options.SpecUrl = "/openapi/v1.json";
+      options.RoutePrefix = "docs";
+      options.DocumentTitle = "Aurum Core API Portal";
 
-                // Solución al error de tipos: Usar la clase ConfigObject y sus propiedades directas
-                options.ConfigObject = new CustomReDocConfig
-                {
-                    HideDownloadButton = true,
-                    ExpandResponses = "200",
-                    Theme = new
-                    {
-                        sidebar = new
-                        {
-                            backgroundColor = "#001529", // Azul oscuro Aurum
-                            textColor = "#ffffff",       // Texto blanco
-                            width = "280px"
-                        },
-                        colors = new
-                        {
-                            primary = new { main = "#1890ff" }, // Azul acento
-                            success = new { main = "#52c41a" },
-                            warning = new { main = "#faad14" },
-                            error = new { main = "#f5222d" }
-                        },
-                        typography = new
-                        {
-                            fontSize = "15px",
-                            fontFamily = "Segoe UI, Roboto, Helvetica, Arial, sans-serif",
-                            headings = new { fontFamily = "Segoe UI, Semibold" }
-                        },
-                        rightPanel = new
-                        {
-                            backgroundColor = "#1e1e1e", // Fondo oscuro para ejemplos de código
-                            textColor = "#ffffff"
-                        }
-                    }
-                };
-            });
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // CSS DEFINITIVO: TODO AZUL AURUM CON HOVER CLARO
+      // ═══════════════════════════════════════════════════════════════════════════════
+      options.HeadContent = @"
+    <style>
+        /* 1. Fondo base de toda la barra lateral (Elimina el gris y blanco) */
+        .menu-content, 
+        [role='navigation'], 
+        aside, 
+        .sc-hMqMXs, 
+        .sc-kgoBCf,
+        .sc-EHOje { 
+            background-color: #001529 !important; 
+        }
+
+        /* 2. Estilo para los Títulos de Grupos (BancoCatalogo, Dominio, etc.) */
+        .menu-content label, 
+        .menu-content div[role='button'],
+        .sc-gzVnrw { 
+            background-color: #001529 !important; 
+            color: #ffffff !important;
+            border-bottom: 1px solid #002140 !important;
+        }
+
+        /* 3. Texto de los Endpoints (GET, POST, etc.) */
+        .menu-content a, 
+        .menu-content span { 
+            color: #ffffff !important; 
+            opacity: 1 !important;
+        }
+
+        /* 4. EFECTO HOVER (Azul más claro al pasar el mouse) */
+        .menu-item:hover, 
+        .menu-content a:hover, 
+        .menu-content div[role='button']:hover {
+            background-color: #ffffff !important; /* Un azul un poco más claro que el fondo */
+            cursor: pointer;
+        }
+
+        /* 5. ITEM ACTIVO (Azul brillante de Aurum) */
+        .menu-item.active, 
+        .menu-item.active a {
+            background-color: #ffffff !important;
+            color: white !important;
+            font-weight: bold !important;
+        }
+
+        /* 6. Buscador estilo Aurum */
+        .search-container { 
+            background-color: #001529 !important; 
+            margin: 5px 17px;
+        }
+        .search-input {
+            background-color: #002140 !important;
+            color: white !important;
+            border: 1px solid #1890ff !important;
+            margin: 3px 17px;
+        }
+
+        /* 7. Iconos de flecha en blanco */
+        .menu-content svg {
+            fill: #ffffff !important;
+        }
+        .gfkSLd {
+
+        margin: 3px 17px !important;
+        }
+    </style>";
+
+      options.ConfigObject = new Swashbuckle.AspNetCore.ReDoc.ConfigObject
+      {
+          HideDownloadButton = true,
+          ExpandResponses = "100"
+      };
+  });
             // ══════════════════════════════════════════════════════════════════════════════
 
             app.UseHttpsRedirection();
@@ -143,10 +184,4 @@ namespace BackendSharedfolder
             app.Run();
         }
     }
-}
-
-public class CustomReDocConfig : Swashbuckle.AspNetCore.ReDoc.ConfigObject
-{
-    // Agregamos la propiedad Theme que le falta a la clase original
-    public object Theme { get; set; }
 }

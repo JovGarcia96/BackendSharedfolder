@@ -6,8 +6,8 @@
 # Esta fase se usa cuando se ejecuta desde VS en modo rápido (valor predeterminado para la configuración de depuración)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
+EXPOSE 7021
+EXPOSE 7081
 
 
 # Esta fase se usa para compilar el proyecto de servicio

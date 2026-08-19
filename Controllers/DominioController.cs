@@ -18,9 +18,10 @@ namespace BackendSharedfolder.Controllers
             _context = context;
             _logger = logger;
         }
-        // ═══════════════════════════════════════════════════════════════════════════════
-        // GET: api/Dominio (Solo activos)
-        // ═══════════════════════════════════════════════════════════════════════════════
+        /// <summary>
+        ///  Obtener todos los datos de los dominios activos
+        /// </summary>
+        /// 
         [HttpGet]
         public async Task<ActionResult<IEnumerable<DominioResponseDto>>> Get()
         {

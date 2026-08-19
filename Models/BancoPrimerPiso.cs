@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BackendSharedfolder.Models
 {
-    [Table("banco_primer_piso")]
+    [Table("bancos_primer_piso")]
     public class BancoPrimerPiso
     {
         [Key]

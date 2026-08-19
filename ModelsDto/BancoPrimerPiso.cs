@@ -21,6 +21,8 @@ namespace BackendSharedfolder.ModelsDto
 
         public bool activo { get; set; } = true;
 
+        public string RepresentanteLegal { get; set; }
+
         [Column("fecha_creacion")]
         public DateTime FechaCreacion { get; set; } = DateTime.Now;
 
@@ -61,6 +63,6 @@ namespace BackendSharedfolder.ModelsDto
         public string? RFC { get; set; }
         public string? RepresentanteLegal { get; set; }
         public string? IconoUrl { get; set; }
-        public bool Activo { get; set; } = true;
+        public bool? Activo { get; set; } = true;
     }
 }

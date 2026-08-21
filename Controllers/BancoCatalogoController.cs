@@ -20,9 +20,11 @@ namespace BackendSharedfolder.Controllers
             _logger = logger;
         }
 
-        // ═══════════════════════════════════════════════════════════════════════════════
-        // GET: api/BancoCatalogo (GetAll - Solo activos)
-        // ═══════════════════════════════════════════════════════════════════════════════
+        /// <summary>
+        /// Obtiene el catálogo de bancos (solo activos)
+        /// </summary>
+        /// <returns></returns>
+
         [HttpGet]
         public async Task<ActionResult<IEnumerable<BancoCatalogoresponseDto>>> Get()
         {

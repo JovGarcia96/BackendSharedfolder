@@ -91,7 +91,8 @@ namespace BackendSharedfolder
   {
       options.SpecUrl = "/openapi/v1.json";
       options.RoutePrefix = "docs";
-      options.DocumentTitle = "Aurum Core API Portal";
+      options.DocumentTitle = "Findrive Summa API";
+   options.HeadContent = "Portal de servicios financieros y gestión de activos.";
 
       // ═══════════════════════════════════════════════════════════════════════════════
       // CSS DEFINITIVO: TODO AZUL AURUM CON HOVER CLARO

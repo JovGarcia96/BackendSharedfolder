@@ -1,7 +1,9 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using BackendSharedfolder.ModelsDto;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
@@ -9,6 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("banca-primer-piso")]
     [ApiController]
     public class BancoPrimerPisoController : ControllerBase
     {
@@ -24,11 +28,11 @@ namespace BackendSharedfolder.Controllers
         /// </summary>
         ///  
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<BancoPrimerPisoRespondeDto>>> Get()
+        public async Task<ActionResult<IEnumerable<BancoPrimerPisoRespondeDto>>> Get([FromQuery] bool incluirInactivos = false)
         {
             try
             {
-                var bancos = await _context.BancosPrimerPiso.Where(b => b.Activo)
+                var bancos = await _context.BancosPrimerPiso.Where(b => incluirInactivos || b.Activo)
                     .Select(b => new BancoPrimerPisoRespondeDto
                     {
                         IdBancaPrimerPiso = b.IdBancaPrimerPiso,

@@ -1,7 +1,9 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using Microsoft.AspNetCore.Http;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +11,8 @@ namespace BackendSharedfolder.Controllers
 {
 
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("panel-control")]
     [ApiController]
 
     public class RolController : Controller
@@ -116,7 +120,27 @@ namespace BackendSharedfolder.Controllers
                 _context.Roles.Add(rol);
                 await _context.SaveChangesAsync();
 
-                return CreatedAtAction(nameof(Get), new { id = rol.Id }, new { message = "Rol creado exitosamente.", id = rol.Id });
+                // Módulos del rol (los heredan los usuarios que no tengan módulos propios).
+                var (modulos, errorModulos) = await ResolverModulosAsync(dto.Modulos);
+                if (errorModulos is not null)
+                    return BadRequest(new { message = errorModulos });
+                if (dto.Modulos is not null)
+                {
+                    foreach (var modulo in modulos)
+                        _context.RolesPermisosModulos.Add(new RolPermisoModulo
+                        {
+                            RolId = rol.Id,
+                            PermisoModuloId = modulo.Id_PermisoModulo
+                        });
+                    await _context.SaveChangesAsync();
+                }
+
+                return CreatedAtAction(nameof(Get), new { id = rol.Id }, new
+                {
+                    message = "Rol creado exitosamente.",
+                    id = rol.Id,
+                    modulos = modulos.Select(m => m.Clave).ToList()
+                });
             }
             catch (DbUpdateException ex)
             {
@@ -166,6 +190,16 @@ namespace BackendSharedfolder.Controllers
                 existente.FechaModificacion = DateTime.Now;
 
                 await _context.SaveChangesAsync();
+
+                if (dto.Modulos is not null)
+                {
+                    var (modulos, errorModulos) = await ResolverModulosAsync(dto.Modulos);
+                    if (errorModulos is not null)
+                        return BadRequest(new { message = errorModulos });
+                    await ReemplazarModulosAsync(id, modulos.Select(m => m.Id_PermisoModulo));
+                    await _context.SaveChangesAsync();
+                }
+
                 return Ok(new { message = "Rol actualizado correctamente." });
             }
             catch (Exception ex)
@@ -174,6 +208,90 @@ namespace BackendSharedfolder.Controllers
                 return StatusCode(500, new { message = "Error al actualizar el rol.", error = ex.Message });
             }
         }
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // GET / PUT: api/Rol/{id}/modulos
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Módulos del rol (los que heredan sus usuarios) y catálogo disponible.</summary>
+        [HttpGet("{id:int}/modulos")]
+        public async Task<IActionResult> GetModulos(int id)
+        {
+            var rol = await _context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+            if (rol is null)
+                return NotFound(new { message = $"No se encontró el rol con ID {id}." });
+
+            var propios = await _context.RolesPermisosModulos.AsNoTracking()
+                .Where(rp => rp.RolId == id && rp.PermisoModulo != null && rp.PermisoModulo.Activo)
+                .Select(rp => new
+                {
+                    rp.PermisoModulo!.Id_PermisoModulo,
+                    rp.PermisoModulo.Clave,
+                    rp.PermisoModulo.Nombre
+                })
+                .ToListAsync();
+
+            var catalogo = await _context.PermisosModulos.AsNoTracking()
+                .Where(p => p.Activo)
+                .OrderBy(p => p.Orden)
+                .Select(p => new { p.Id_PermisoModulo, p.Clave, p.Nombre })
+                .ToListAsync();
+
+            return Ok(new { rolId = id, propios, catalogo });
+        }
+
+        /// <summary>Reemplaza la lista exacta de módulos del rol.</summary>
+        [HttpPut("{id:int}/modulos")]
+        public async Task<IActionResult> PutModulos(int id, [FromBody] ModulosUsuarioDto dto)
+        {
+            var rol = await _context.Roles.FirstOrDefaultAsync(r => r.Id == id);
+            if (rol is null)
+                return NotFound(new { message = $"No se encontró el rol con ID {id}." });
+
+            var (modulos, error) = await ResolverModulosAsync(dto.Modulos);
+            if (error is not null)
+                return BadRequest(new { message = error });
+
+            await ReemplazarModulosAsync(id, modulos.Select(m => m.Id_PermisoModulo));
+            rol.FechaModificacion = DateTime.Now;
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Módulos del rol actualizados.",
+                modulos = modulos.Select(m => m.Clave).ToList()
+            });
+        }
+
+        private async Task<(List<PermisoModulo> modulos, string? error)> ResolverModulosAsync(List<string>? claves)
+        {
+            if (claves is null)
+                return ([], null);
+
+            var limpias = claves
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim().ToLowerInvariant())
+                .Distinct()
+                .ToList();
+
+            var modulos = await _context.PermisosModulos
+                .Where(p => limpias.Contains(p.Clave.ToLower()) && p.Activo)
+                .ToListAsync();
+
+            var faltantes = limpias.Except(modulos.Select(m => m.Clave.ToLower())).ToList();
+            if (faltantes.Count > 0)
+                return (modulos, $"Módulos desconocidos o inactivos: {string.Join(", ", faltantes)}.");
+
+            return (modulos, null);
+        }
+
+        private async Task ReemplazarModulosAsync(int rolId, IEnumerable<int> idsModulo)
+        {
+            var actuales = await _context.RolesPermisosModulos.Where(rp => rp.RolId == rolId).ToListAsync();
+            _context.RolesPermisosModulos.RemoveRange(actuales);
+            foreach (var idModulo in idsModulo.Distinct())
+                _context.RolesPermisosModulos.Add(new RolPermisoModulo { RolId = rolId, PermisoModuloId = idModulo });
+        }
+
         // ═══════════════════════════════════════════════════════════════════════════════
         // DELETE api/Roles/5 (Lógico)
         // ═══════════════════════════════════════════════════════════════════════════════

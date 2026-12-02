@@ -1,6 +1,8 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,14 +11,16 @@ using Microsoft.EntityFrameworkCore;
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("panel-control")]
     [ApiController]
    
-    public partial class NivelAcesso : ControllerBase
+    public partial class NivelesAcessoController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
         private readonly ILogger<RolController> _logger;
 
-        public NivelAcesso(ApplicationDbContext context,ILogger<RolController> logger)
+        public NivelesAcessoController(ApplicationDbContext context,ILogger<RolController> logger)
         {
             _context = context;
             _logger = logger;

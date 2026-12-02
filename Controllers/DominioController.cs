@@ -1,13 +1,17 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using Microsoft.AspNetCore.Http;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("dominios")]
     [ApiController]
     public partial class DominioController : ControllerBase
     {
@@ -23,12 +27,12 @@ namespace BackendSharedfolder.Controllers
         /// </summary>
         /// 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<DominioResponseDto>>> Get()
+        public async Task<ActionResult<IEnumerable<DominioResponseDto>>> Get([FromQuery] bool incluirInactivos = false)
         {
             try
             {
                 var dominios = await _context.Dominios
-                    .Where(d => d.Activo)
+                    .Where(d => incluirInactivos || d.Activo)
                     .Select(d => new DominioResponseDto
                     {
                         IdDominios = d.IdDominios,
@@ -174,7 +178,6 @@ namespace BackendSharedfolder.Controllers
             {
                 var d = await _context.Dominios.FindAsync(id);
                 if (d == null) return NotFound(new { message = "Dominio no encontrado." });
-                if (!d.Activo) return BadRequest(new { message = "No se puede editar un dominio inactivo." });
 
                 // VALIDACIÓN: Si cambia el nombre, verificar que el nuevo nombre no esté en uso por OTRO ID
                 if (dto.NombreDominio != null && dto.NombreDominio.ToLower() != d.NombreDominio.ToLower())
@@ -189,9 +192,24 @@ namespace BackendSharedfolder.Controllers
                     d.NombreDominio = dto.NombreDominio;
                 }
 
-                // ... resto de actualizaciones ...
+                // Resto de campos: solo se pisan los enviados (PUT parcial).
                 if (dto.Descripcion != null) d.Descripcion = dto.Descripcion;
+                if (dto.Categoria != null) d.Categoria = dto.Categoria;
                 if (dto.GiroComercialId.HasValue) d.GiroComercialId = dto.GiroComercialId;
+                if (dto.Trafico != null) d.Trafico = dto.Trafico;
+                if (dto.Registrador != null) d.Registrador = dto.Registrador;
+                if (dto.Hosting != null) d.Hosting = dto.Hosting;
+                if (dto.ServidorDns != null) d.ServidorDns = dto.ServidorDns;
+                if (dto.IpAddress != null) d.IpAddress = dto.IpAddress;
+                if (dto.SslHabilitado.HasValue) d.SslHabilitado = dto.SslHabilitado.Value;
+                if (dto.CertificadoSsl != null) d.CertificadoSsl = dto.CertificadoSsl;
+                if (dto.Administrador != null) d.Administrador = dto.Administrador;
+                if (dto.Email != null) d.Email = dto.Email;
+                if (dto.Telefono != null) d.Telefono = dto.Telefono;
+                if (dto.FechaVencimiento.HasValue) d.FechaVencimiento = dto.FechaVencimiento.Value;
+                if (dto.FechaRenovacion.HasValue) d.FechaRenovacion = dto.FechaRenovacion.Value;
+                if (dto.RequiereRenovacion.HasValue) d.RequiereRenovacion = dto.RequiereRenovacion.Value;
+                if (dto.Activo.HasValue) d.Activo = dto.Activo.Value;
 
                 d.FechaModificacion = DateTime.Now;
 

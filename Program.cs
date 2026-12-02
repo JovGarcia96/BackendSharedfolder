@@ -18,18 +18,37 @@ namespace BackendSharedfolder
             // ═══════════════════════════════════════════════════════════════════════════════
             // 1. DESENCRIPTACIÓN Y CONFIGURACIÓN DE BASE DE DATOS
             // ═══════════════════════════════════════════════════════════════════════════════
-            string cypherKey = builder.Configuration["CypherKey"];
-            string encryptedConnectionString = builder.Configuration.GetSection("ConnectionStrings:CadenaSQL").Value;
-            string decryptedConnectionString = EncryptionService.Decrypt(encryptedConnectionString, cypherKey);
-            decryptedConnectionString = decryptedConnectionString.Replace(@"\\", @"\");
+            // Proveedor de base de datos:
+            // - "SqlServer" (por defecto): cadena cifrada de appsettings.json.
+            // - "InMemory": solo para desarrollo/pruebas sin SQL Server; siembra datos mínimos.
+            string proveedor = builder.Configuration["Database:Proveedor"] ?? "SqlServer";
+            bool usarInMemory = proveedor.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
 
-            builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(decryptedConnectionString));
+            if (usarInMemory)
+            {
+                builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                    options.UseInMemoryDatabase("findrive-dev"));
+            }
+            else
+            {
+                string cypherKey = builder.Configuration["CypherKey"];
+                string encryptedConnectionString = builder.Configuration.GetSection("ConnectionStrings:CadenaSQL").Value;
+                string decryptedConnectionString = EncryptionService.Decrypt(encryptedConnectionString, cypherKey);
+                decryptedConnectionString = decryptedConnectionString.Replace(@"\\", @"\");
+
+                builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                    options.UseSqlServer(decryptedConnectionString));
+            }
 
             // ═══════════════════════════════════════════════════════════════════════════════
             // 2. SERVICIOS, JWT Y CORS
             // ═══════════════════════════════════════════════════════════════════════════════
             builder.Services.AddScoped<JwtServices>();
+            builder.Services.AddScoped<PasswordHasher>();
+            builder.Services.AddSingleton<BackendSharedfolder.Services.FileStorageService>();
+            builder.Services.AddScoped<BackendSharedfolder.Services.AnalisisDocumentoService>();
+            builder.Services.AddScoped<BackendSharedfolder.Services.TramiteAnalisisService>();
+            builder.Services.AddScoped<BackendSharedfolder.Services.NotificacionEventoService>();
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
@@ -49,14 +68,20 @@ namespace BackendSharedfolder
             {
                 options.AddPolicy("AllowOrigin", policy =>
                 {
-                    policy.WithOrigins("http://localhost:3000")
+                    // Orígenes explícitos desde configuración (por defecto el frontend local).
+                    // No se usa SetIsOriginAllowed(_ => true): anula la lista y deja pasar
+                    // cualquier sitio, lo que combinado con credenciales abre la API a CSRF.
+                    var origenes = builder.Configuration.GetSection("Cors:OrigenesPermitidos").Get<string[]>()
+                                   ?? new[] { "http://localhost:3000", "http://localhost:5082" };
+
+                    policy.WithOrigins(origenes)
                           .AllowAnyMethod()
                           .AllowAnyHeader()
-                          .SetIsOriginAllowed(_ => true)
                           .AllowCredentials();
                 });
             });
 
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers();
 
             // ═══════════════════════════════════════════════════════════════════════════════
@@ -79,6 +104,15 @@ namespace BackendSharedfolder
             });
 
             var app = builder.Build();
+
+            if (usarInMemory)
+            {
+                using var scope = app.Services.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var hasher = scope.ServiceProvider.GetRequiredService<PasswordHasher>();
+                context.Database.EnsureCreated();
+                DbSeeder.Sembrar(context, hasher);
+            }
 
             // ═══════════════════════════════════════════════════════════════════════════════
             // 4. PIPELINE DE HTTP Y DOCUMENTACIÓN

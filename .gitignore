@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Archivos subidos en ejecución (el seeder genera los PDFs de ejemplo)
+/wwwroot/uploads/*
+!/wwwroot/uploads/.gitkeep

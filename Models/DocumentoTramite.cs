@@ -32,6 +32,10 @@ namespace BackendSharedfolder.Models
         [Column("documento_requerido_id")]
         public int DocumentoRequeridoId { get; set; }
 
+        // Archivo de Mis Archivos que respalda este requisito (null en documentos de texto).
+        [Column("archivo_id")]
+        public int? ArchivoId { get; set; }
+
         [Required, MaxLength(20)]
         [Column("status")]
         public string Status { get; set; } = "missing"; // 'present' = subido/guardado, 'missing' = pendiente
@@ -75,6 +79,33 @@ namespace BackendSharedfolder.Models
         [Column("subido_por_usuario_id")]
         public int? SubidoPorUsuarioId { get; set; }
 
+        // ── Vigencia y análisis del documento ─────────────────────────────────
+        // La fecha de vencimiento puede capturarse a mano o calcularse con la
+        // vigencia del catálogo (vigencia_dias) al momento de la subida.
+        [Column("fecha_vencimiento")]
+        public DateTime? FechaVencimiento { get; set; }
+
+        // 'sin_analizar', 'valido', 'observado', 'rechazado'
+        [MaxLength(20)]
+        [Column("estado_validacion")]
+        public string EstadoValidacion { get; set; } = "sin_analizar";
+
+        [MaxLength(2000)]
+        [Column("resultado_analisis")]
+        public string? ResultadoAnalisis { get; set; }
+
+        [Column("analizado_en")]
+        public DateTime? AnalizadoEn { get; set; }
+
+        [Column("analizado_por_usuario_id")]
+        public int? AnalizadoPorUsuarioId { get; set; }
+
+        // Huella del binario analizado: detecta el mismo archivo subido dos veces
+        // (por ejemplo, la misma INE usada para dos requisitos distintos).
+        [MaxLength(64)]
+        [Column("hash_archivo")]
+        public string? HashArchivo { get; set; }
+
         [Column("fecha_creacion")]
         public DateTime FechaCreacion { get; set; } = DateTime.Now;
 
@@ -88,7 +119,13 @@ namespace BackendSharedfolder.Models
         [ForeignKey("DocumentoRequeridoId")]
         public DocumentoRequeridoCatalogo? DocumentoRequerido { get; set; }
 
+        [ForeignKey("ArchivoId")]
+        public Archivo? Archivo { get; set; }
+
         [ForeignKey("SubidoPorUsuarioId")]
         public Usuario? SubidoPorUsuario { get; set; }
+
+        [ForeignKey("AnalizadoPorUsuarioId")]
+        public Usuario? AnalizadoPorUsuario { get; set; }
     }
 }

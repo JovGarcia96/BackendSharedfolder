@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
@@ -8,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("banco", "banca-primer-piso", "giros-comerciales")]
     [ApiController]
     
     public class BancoCatalogoController : ControllerBase
@@ -26,12 +30,12 @@ namespace BackendSharedfolder.Controllers
         /// <returns></returns>
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<BancoCatalogoresponseDto>>> Get()
+        public async Task<ActionResult<IEnumerable<BancoCatalogoresponseDto>>> Get([FromQuery] bool incluirInactivos = false)
         {
             try
             {
                 var bancos = await _context.BancosCatalogo
-                    .Where(b => b.Activo)
+                    .Where(b => incluirInactivos || b.Activo)
                     .OrderBy(b => b.NombreBanco)
                     .Select(b => new BancoCatalogoresponseDto
                     {

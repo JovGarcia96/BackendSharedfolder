@@ -18,6 +18,7 @@ namespace BackendSharedfolder.Data
         public DbSet<RolPermisoModulo> RolesPermisosModulos { get; set; }
         public DbSet<Usuario> Usuarios { get; set; }
         public DbSet<UsuarioPermiso> UsuariosPermisos { get; set; }
+        public DbSet<UsuarioPermisoModulo> UsuariosPermisosModulos { get; set; }
         public DbSet<Token> Tokens { get; set; }
         public DbSet<SesionActiva> SesionesActivas { get; set; }
         public DbSet<IntentoLogin> IntentosLogin { get; set; }
@@ -80,6 +81,7 @@ namespace BackendSharedfolder.Data
         // ============================================================
         public DbSet<Notificacion> Notificaciones { get; set; }
         public DbSet<NotificacionUsuario> NotificacionesUsuario { get; set; }
+        public DbSet<NotificacionCanal> NotificacionesCanales { get; set; }
         public DbSet<SuscripcionPush> SuscripcionesPush { get; set; }
 
         // ============================================================
@@ -205,4 +207,3 @@ namespace BackendSharedfolder.Data
         }
     }
 }
-

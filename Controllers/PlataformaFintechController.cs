@@ -1,13 +1,17 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using Microsoft.AspNetCore.Http;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("banca-segundo-piso")]
     [ApiController]
     public class PlataformaFintechController : ControllerBase
     {
@@ -26,12 +30,12 @@ namespace BackendSharedfolder.Controllers
         /// Obtener todas las plataformas fintech Activas
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<PlataformaFintecthResponseDto>>> GetAll()
+        public async Task<ActionResult<IEnumerable<PlataformaFintecthResponseDto>>> GetAll([FromQuery] bool incluirInactivas = false)
         {
             try
             {
                 var plataformas = await _context.PlataformasFintech
-                    .Where(p => p.Activo)
+                    .Where(p => incluirInactivas || p.Activo)
                     .OrderBy(p => p.NombrePlataforma)
                     .Select(p => new PlataformaFintecthResponseDto {
                         Id_PlataformaFintech = p.Id_PlataformaFintech,
@@ -163,7 +167,7 @@ namespace BackendSharedfolder.Controllers
             try
             {
                 var p = await _context.PlataformasFintech.FindAsync(id);
-                if (p == null || !p.Activo) return NotFound(new { message = "Plataforma no encontrada" });
+                if (p == null) return NotFound(new { message = "Plataforma no encontrada" });
 
                 // Validar duplicados si se cambia nombre o código
                 if (!string.IsNullOrEmpty(dto.NombrePlataforma) && dto.NombrePlataforma.ToLower() != p.NombrePlataforma.ToLower())

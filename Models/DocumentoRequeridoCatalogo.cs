@@ -32,6 +32,14 @@ namespace BackendSharedfolder.Models
         [Column("activo")]
         public bool Activo { get; set; } = true;
 
+        // Días de vigencia sugeridos (constancias, identificaciones). Null = sin vencimiento.
+        [Column("vigencia_dias")]
+        public int? VigenciaDias { get; set; }
+
+        // Si es falso, el requisito se muestra como recomendado pero no cuenta para completitud.
+        [Column("obligatorio")]
+        public bool Obligatorio { get; set; } = true;
+
         // Navegación
         public ICollection<DocumentoTramite> DocumentosTramites { get; set; } = [];
     }

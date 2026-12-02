@@ -60,6 +60,13 @@ namespace BackendSharedfolder.Models
         [Column("fecha_modificacion")]
         public DateTime FechaModificacion { get; set; } = DateTime.Now;
 
+        /// <summary>
+        /// Fecha y hora en que el permiso deja de ser válido. NULL significa que la compartición
+        /// no vence y permanece hasta que se revoque manualmente.
+        /// </summary>
+        [Column("fecha_expiracion")]
+        public DateTime? FechaExpiracion { get; set; }
+
         // Navegación
         [ForeignKey("RecursoCarpetaId")]
         public Carpeta? RecursoCarpeta { get; set; }

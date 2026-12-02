@@ -1,13 +1,17 @@
-﻿using BackendSharedfolder.Data;
+using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using Microsoft.AspNetCore.Http;
+using BackendSharedfolder.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BackendSharedfolder.Controllers
 {
     [Route("api/[controller]")]
+    [Authorize]
+    [RequiereModulo("banca-segundo-piso")]
     [ApiController]
     public class CuentasFintechController : Controller
     {
@@ -145,22 +149,27 @@ namespace BackendSharedfolder.Controllers
         {
             try
             {
-                if (id != updateDto.PlataformaId) return BadRequest("El ID de la URL no coincide con el del cuerpo.");
-
                 var cuenta = await _context.CuentasFintech.FindAsync(id);
                 if (cuenta == null) return NotFound($"La cuenta con ID {id} no existe.");
 
                 // Actualización de campos
-                cuenta.PlataformaId = (int)updateDto.PlataformaId;
-                cuenta.NumeroCuenta = updateDto.NumeroCuenta;
-                cuenta.Clabe = updateDto.Clabe;
-                cuenta.Sucursal = updateDto.Sucursal;
-                cuenta.Cliente = updateDto.Cliente;
-                cuenta.Telefono = updateDto.Telefono;
-                cuenta.Correo = updateDto.Correo;
-                cuenta.Domicilio = updateDto.Domicilio;
-                cuenta.Firmante = updateDto.Firmante;
-                cuenta.Estado = updateDto.Estado;
+                if (updateDto.PlataformaId.HasValue)
+                {
+                    var plataformaExiste = await _context.PlataformasFintech.AnyAsync(p => p.Id_PlataformaFintech == updateDto.PlataformaId.Value);
+                    if (!plataformaExiste) return BadRequest("La plataforma indicada no existe.");
+                    cuenta.PlataformaId = updateDto.PlataformaId.Value;
+                }
+                // Solo se sobrescriben los campos enviados: un PUT parcial (por
+                // ejemplo, cambiar el estatus) no debe borrar datos obligatorios.
+                if (!string.IsNullOrWhiteSpace(updateDto.NumeroCuenta)) cuenta.NumeroCuenta = updateDto.NumeroCuenta;
+                if (updateDto.Clabe is not null) cuenta.Clabe = updateDto.Clabe;
+                if (updateDto.Sucursal is not null) cuenta.Sucursal = updateDto.Sucursal;
+                if (!string.IsNullOrWhiteSpace(updateDto.Cliente)) cuenta.Cliente = updateDto.Cliente;
+                if (updateDto.Telefono is not null) cuenta.Telefono = updateDto.Telefono;
+                if (updateDto.Correo is not null) cuenta.Correo = updateDto.Correo;
+                if (updateDto.Domicilio is not null) cuenta.Domicilio = updateDto.Domicilio;
+                if (updateDto.Firmante is not null) cuenta.Firmante = updateDto.Firmante;
+                if (!string.IsNullOrWhiteSpace(updateDto.Estado)) cuenta.Estado = updateDto.Estado;
                 cuenta.FechaModificacion = DateTime.Now;
 
                 _context.Entry(cuenta).State = EntityState.Modified;

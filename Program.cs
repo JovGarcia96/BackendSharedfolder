@@ -33,7 +33,20 @@ namespace BackendSharedfolder
             {
                 string cypherKey = builder.Configuration["CypherKey"];
                 string encryptedConnectionString = builder.Configuration.GetSection("ConnectionStrings:CadenaSQL").Value;
-                string decryptedConnectionString = EncryptionService.Decrypt(encryptedConnectionString, cypherKey);
+
+                // La cadena puede venir cifrada (producción) o en texto plano (desarrollo local).
+                // Si no se puede descifrar, se usa tal cual para no obligar a cifrar en cada equipo.
+                string decryptedConnectionString;
+                try
+                {
+                    decryptedConnectionString = EncryptionService.Decrypt(encryptedConnectionString, cypherKey);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[FinDrive] No se pudo descifrar ConnectionStrings:CadenaSQL ({ex.Message}). Se usará el valor tal cual.");
+                    decryptedConnectionString = encryptedConnectionString;
+                }
+
                 decryptedConnectionString = decryptedConnectionString.Replace(@"\\", @"\");
 
                 builder.Services.AddDbContext<ApplicationDbContext>(options =>

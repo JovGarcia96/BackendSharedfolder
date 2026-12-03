@@ -3,7 +3,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BackendSharedfolder.Models
 {
-    [Table("auditoria_configuracion")]
+    // El nombre debe coincidir con la tabla real (plural). Antes apuntaba a
+    // "auditoria_configuracion" y en SQL Server el historial de configuraciones
+    // fallaba por tabla inexistente.
+    [Table("auditoria_configuraciones")]
     public class AuditoriaConfiguracion
     {
         [Key]

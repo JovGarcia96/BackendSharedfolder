@@ -1275,227 +1275,782 @@ PRIMARY KEY CLUSTERED
 ) ON [PRIMARY]
 END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.actividad_log') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[actividad_log] ADD  CONSTRAINT [DF_actividad_log_fecha]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'tipo_archivo')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_tipo_archivo]  DEFAULT ('other') FOR [tipo_archivo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'tamano')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_tamano]  DEFAULT ((0)) FOR [tamano]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'status')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_status]  DEFAULT ('missing') FOR [status]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'requerido')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_requerido]  DEFAULT ((0)) FOR [requerido]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'modulo_origen')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_modulo]  DEFAULT ('mis_archivos') FOR [modulo_origen]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'eliminada')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_eliminada]  DEFAULT ((0)) FOR [eliminada]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[archivos] ADD  CONSTRAINT [DF_archivos_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.archivos_descargas') AND c.name = 'fecha_descarga')
+BEGIN
 ALTER TABLE [dbo].[archivos_descargas] ADD  CONSTRAINT [DF_archivos_descargas_fecha]  DEFAULT (getdate()) FOR [fecha_descarga]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.auditoria_configuraciones') AND c.name = 'fecha_cambio')
+BEGIN
 ALTER TABLE [dbo].[auditoria_configuraciones] ADD  CONSTRAINT [DF_auditoria_configuracion]  DEFAULT (getdate()) FOR [fecha_cambio]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_catalogo') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[bancos_catalogo] ADD  CONSTRAINT [DF_bancos_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_catalogo') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[bancos_catalogo] ADD  CONSTRAINT [DF_bancos_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_catalogo') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[bancos_catalogo] ADD  CONSTRAINT [DF_bancos_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_primer_piso') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[bancos_primer_piso] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_primer_piso') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[bancos_primer_piso] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.bancos_primer_piso') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[bancos_primer_piso] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.carpetas') AND c.name = 'tamano_total')
+BEGIN
 ALTER TABLE [dbo].[carpetas] ADD  DEFAULT ((0)) FOR [tamano_total]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.carpetas') AND c.name = 'eliminada')
+BEGIN
 ALTER TABLE [dbo].[carpetas] ADD  DEFAULT ((0)) FOR [eliminada]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.carpetas') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[carpetas] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.carpetas') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[carpetas] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.carpetas') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[carpetas] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_ver')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_ver]  DEFAULT ((1)) FOR [can_ver]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_leer')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_leer]  DEFAULT ((1)) FOR [can_leer]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_escribir')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_escribir]  DEFAULT ((0)) FOR [can_escribir]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_modificar')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_modificar]  DEFAULT ((0)) FOR [can_modificar]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_eliminar')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_eliminar]  DEFAULT ((0)) FOR [can_eliminar]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'can_imprimir')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_can_imprimir]  DEFAULT ((0)) FOR [can_imprimir]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'fecha_comparticion')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_fecha]  DEFAULT (getdate()) FOR [fecha_comparticion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.comparticiones') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[comparticiones] ADD  CONSTRAINT [DF_comparticiones_fecha_mod]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.configuraciones_sistema') AND c.name = 'tipo')
+BEGIN
 ALTER TABLE [dbo].[configuraciones_sistema] ADD  CONSTRAINT [DF_configuraciones_tipo]  DEFAULT ('string') FOR [tipo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.configuraciones_sistema') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[configuraciones_sistema] ADD  CONSTRAINT [DF_configuraciones_fecha]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_bancarias') AND c.name = 'estado')
+BEGIN
 ALTER TABLE [dbo].[cuentas_bancarias] ADD  CONSTRAINT [DF_cuentas_bancarias_estado]  DEFAULT ('activa') FOR [estado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_bancarias') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[cuentas_bancarias] ADD  CONSTRAINT [DF_cuentas_bancarias_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_bancarias') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[cuentas_bancarias] ADD  CONSTRAINT [DF_cuentas_bancarias_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_fintech') AND c.name = 'estado')
+BEGIN
 ALTER TABLE [dbo].[cuentas_fintech] ADD  CONSTRAINT [DF_cuentas_fintech_estado]  DEFAULT ('activa') FOR [estado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_fintech') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[cuentas_fintech] ADD  CONSTRAINT [DF_cuentas_fintech_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.cuentas_fintech') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[cuentas_fintech] ADD  CONSTRAINT [DF_cuentas_fintech_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_requeridos_catalogo') AND c.name = 'tipo_campo')
+BEGIN
 ALTER TABLE [dbo].[documentos_requeridos_catalogo] ADD  CONSTRAINT [DF_documentos_tipo_campo]  DEFAULT ('archivo') FOR [tipo_campo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_requeridos_catalogo') AND c.name = 'orden')
+BEGIN
 ALTER TABLE [dbo].[documentos_requeridos_catalogo] ADD  CONSTRAINT [DF_documentos_orden]  DEFAULT ((0)) FOR [orden]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_requeridos_catalogo') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[documentos_requeridos_catalogo] ADD  CONSTRAINT [DF_documentos_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'status')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_status]  DEFAULT ('missing') FOR [status]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'tamano_archivo')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_tamano]  DEFAULT ((0)) FOR [tamano_archivo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'contenedor_azure')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_contenedor]  DEFAULT ('findrive-documentos') FOR [contenedor_azure]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'eliminada')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_eliminada]  DEFAULT ((0)) FOR [eliminada]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.documentos_tramites') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[documentos_tramites] ADD  CONSTRAINT [DF_documentos_tramites_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'trafico')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_trafico]  DEFAULT ('medio') FOR [trafico]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'ssl_habilitado')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_ssl]  DEFAULT ((0)) FOR [ssl_habilitado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'requiere_renovacion')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_renovacion]  DEFAULT ((0)) FOR [requiere_renovacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.dominios') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[dominios] ADD  CONSTRAINT [DF_dominios_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.estado_sistema') AND c.name = 'estado')
+BEGIN
 ALTER TABLE [dbo].[estado_sistema] ADD  CONSTRAINT [DF_estado_servicio]  DEFAULT ('operativo') FOR [estado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.estado_sistema') AND c.name = 'fecha_verificacion')
+BEGIN
 ALTER TABLE [dbo].[estado_sistema] ADD  CONSTRAINT [DF_estado_fecha]  DEFAULT (getdate()) FOR [fecha_verificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.giros_comerciales') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[giros_comerciales] ADD  CONSTRAINT [DF_giros_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.giros_comerciales') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[giros_comerciales] ADD  CONSTRAINT [DF_giros_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.giros_comerciales') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[giros_comerciales] ADD  CONSTRAINT [DF_giros_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.giros_dominios') AND c.name = 'fecha_asignacion')
+BEGIN
 ALTER TABLE [dbo].[giros_dominios] ADD  CONSTRAINT [DF_giros_dominios_fecha_asignacion]  DEFAULT (getdate()) FOR [fecha_asignacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.historial_archivos') AND c.name = 'fecha_accion')
+BEGIN
 ALTER TABLE [dbo].[historial_archivos] ADD  CONSTRAINT [DF_historial_archivos_fecha]  DEFAULT (getdate()) FOR [fecha_accion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.historial_cambios_password') AND c.name = 'fecha_cambio')
+BEGIN
 ALTER TABLE [dbo].[historial_cambios_password] ADD  DEFAULT (getdate()) FOR [fecha_cambio]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.intentos_login') AND c.name = 'exitoso')
+BEGIN
 ALTER TABLE [dbo].[intentos_login] ADD  DEFAULT ((0)) FOR [exitoso]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.intentos_login') AND c.name = 'fecha_intento')
+BEGIN
 ALTER TABLE [dbo].[intentos_login] ADD  DEFAULT (getdate()) FOR [fecha_intento]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.niveles_acceso') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[niveles_acceso] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.niveles_acceso') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[niveles_acceso] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.niveles_acceso') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[niveles_acceso] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.notificaciones') AND c.name = 'estado')
+BEGIN
 ALTER TABLE [dbo].[notificaciones] ADD  CONSTRAINT [DF_notificaciones_estado]  DEFAULT ('pendiente') FOR [estado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.notificaciones') AND c.name = 'fecha_envio')
+BEGIN
 ALTER TABLE [dbo].[notificaciones] ADD  CONSTRAINT [DF_notificaciones_fecha_envio]  DEFAULT (getdate()) FOR [fecha_envio]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.notificaciones_usuario') AND c.name = 'leida')
+BEGIN
 ALTER TABLE [dbo].[notificaciones_usuario] ADD  CONSTRAINT [DF_notificaciones_usuario_leida]  DEFAULT ((0)) FOR [leida]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.notificaciones_usuario') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[notificaciones_usuario] ADD  CONSTRAINT [DF_notificaciones_usuario_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.permisos_modulos') AND c.name = 'orden')
+BEGIN
 ALTER TABLE [dbo].[permisos_modulos] ADD  DEFAULT ((0)) FOR [orden]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.permisos_modulos') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[permisos_modulos] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.permisos_usuario_catalogo') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[permisos_usuario_catalogo] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.plataformas_fintech') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[plataformas_fintech] ADD  CONSTRAINT [DF_plataformas_fintech_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.plataformas_fintech') AND c.name = 'disponibilidad')
+BEGIN
 ALTER TABLE [dbo].[plataformas_fintech] ADD  CONSTRAINT [DF_plataformas_fintech_disponibilidad]  DEFAULT ((99.90)) FOR [disponibilidad]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.plataformas_fintech') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[plataformas_fintech] ADD  CONSTRAINT [DF_plataformas_fintech_fecha_creacion]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.plataformas_fintech') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[plataformas_fintech] ADD  CONSTRAINT [DF_plataformas_fintech_fecha_modificacion]  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'idioma')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ('es') FOR [idioma]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'notificaciones_email')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ((1)) FOR [notificaciones_email]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'notificaciones_app')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ((1)) FOR [notificaciones_app]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'notificaciones_whatsapp')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ((1)) FOR [notificaciones_whatsapp]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'notificaciones_push')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ((1)) FOR [notificaciones_push]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'notificaciones_sistema')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT ((1)) FOR [notificaciones_sistema]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.preferencias_usuario') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[preferencias_usuario] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'porcentaje_cpu')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_cpu]  DEFAULT ((0)) FOR [porcentaje_cpu]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'porcentaje_memoria')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_memoria]  DEFAULT ((0)) FOR [porcentaje_memoria]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'porcentaje_almacenamiento')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_almacenamiento]  DEFAULT ((0)) FOR [porcentaje_almacenamiento]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'almacenamiento_total_gb')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_total]  DEFAULT ((0)) FOR [almacenamiento_total_gb]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'almacenamiento_usado_gb')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_usado]  DEFAULT ((0)) FOR [almacenamiento_usado_gb]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'almacenamiento_disponible_gb')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_disponible]  DEFAULT ((0)) FOR [almacenamiento_disponible_gb]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.recursos_sistema') AND c.name = 'fecha_registro')
+BEGIN
 ALTER TABLE [dbo].[recursos_sistema] ADD  CONSTRAINT [DF_recursos_fecha]  DEFAULT (getdate()) FOR [fecha_registro]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.respaldos') AND c.name = 'tipo')
+BEGIN
 ALTER TABLE [dbo].[respaldos] ADD  CONSTRAINT [DF_respaldo_tipo]  DEFAULT ('completo') FOR [tipo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.respaldos') AND c.name = 'estado')
+BEGIN
 ALTER TABLE [dbo].[respaldos] ADD  CONSTRAINT [DF_respaldo_estado]  DEFAULT ('programado') FOR [estado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.respaldos') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[respaldos] ADD  CONSTRAINT [DF_respaldo_fecha]  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.roles') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[roles] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.roles') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[roles] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.roles') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[roles] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.roles_permisos_modulos') AND c.name = 'fecha_asignacion')
+BEGIN
 ALTER TABLE [dbo].[roles_permisos_modulos] ADD  DEFAULT (getdate()) FOR [fecha_asignacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.sesiones_activas') AND c.name = 'fecha_inicio')
+BEGIN
 ALTER TABLE [dbo].[sesiones_activas] ADD  DEFAULT (getdate()) FOR [fecha_inicio]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.sesiones_activas') AND c.name = 'activa')
+BEGIN
 ALTER TABLE [dbo].[sesiones_activas] ADD  DEFAULT ((1)) FOR [activa]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.suscripciones_push') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[suscripciones_push] ADD  CONSTRAINT [DF_suscripciones_push_activo]  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.suscripciones_push') AND c.name = 'fecha_suscripcion')
+BEGIN
 ALTER TABLE [dbo].[suscripciones_push] ADD  CONSTRAINT [DF_suscripciones_push_fecha]  DEFAULT (getdate()) FOR [fecha_suscripcion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.tokens') AND c.name = 'fecha_emision')
+BEGIN
 ALTER TABLE [dbo].[tokens] ADD  DEFAULT (getdate()) FOR [fecha_emision]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.tokens') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[tokens] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.usuarios') AND c.name = 'activo')
+BEGIN
 ALTER TABLE [dbo].[usuarios] ADD  DEFAULT ((1)) FOR [activo]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.usuarios') AND c.name = 'bloqueado')
+BEGIN
 ALTER TABLE [dbo].[usuarios] ADD  DEFAULT ((0)) FOR [bloqueado]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.usuarios') AND c.name = 'fecha_creacion')
+BEGIN
 ALTER TABLE [dbo].[usuarios] ADD  DEFAULT (getdate()) FOR [fecha_creacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.usuarios') AND c.name = 'fecha_modificacion')
+BEGIN
 ALTER TABLE [dbo].[usuarios] ADD  DEFAULT (getdate()) FOR [fecha_modificacion]
+END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.default_constraints dc
+               JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+               WHERE dc.parent_object_id = OBJECT_ID('dbo.usuarios_permisos') AND c.name = 'fecha_asignacion')
+BEGIN
 ALTER TABLE [dbo].[usuarios_permisos] ADD  DEFAULT (getdate()) FOR [fecha_asignacion]
+END
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_actividad_log_usuario')
 BEGIN

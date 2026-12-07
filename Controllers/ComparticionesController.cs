@@ -72,6 +72,12 @@ namespace BackendSharedfolder.Controllers
                 if (permiso is null)
                     return BadRequest(new MensajeDto("Permiso inválido. Use 'ver', 'leer', 'editar' o 'compartir'."));
 
+                var solicitados = ConstruirPermisos(dto.Ver, dto.Leer, dto.Descargar, dto.Imprimir,
+                    dto.Modificar, dto.Mover, dto.Copiar, dto.Eliminar, dto.Compartir, permiso);
+
+                if (!solicitados.Ver)
+                    return BadRequest(new MensajeDto("Todo permiso debe incluir al menos 'ver'."));
+
                 if (dto.UsuarioDestinoId == usuarioId.Value)
                     return BadRequest(new MensajeDto("No puede compartir un recurso consigo mismo."));
 
@@ -84,6 +90,10 @@ namespace BackendSharedfolder.Controllers
 
                 var (error, moduloOrigen) = await ValidarAccesoRecursoAsync(tipo, dto.RecursoId, usuarioId.Value);
                 if (error is not null) return error;
+
+                var propios = await PermisosDelRecursoAsync(tipo, dto.RecursoId, usuarioId.Value);
+                if (propios is null || !propios.Contiene(solicitados))
+                    return Forbidden("No puede otorgar permisos que usted mismo no tiene sobre este recurso.");
 
                 var errorFecha = ValidarFechaExpiracion(dto.FechaExpiracion);
                 if (errorFecha is not null) return errorFecha;
@@ -110,7 +120,7 @@ namespace BackendSharedfolder.Controllers
                     FechaModificacion = DateTime.Now
                 };
 
-                PermisosRecurso.Aplicar(comparticion, permiso);
+                PermisosRecurso.AplicarFlags(comparticion, solicitados);
 
                 _context.Comparticiones.Add(comparticion);
                 await _context.SaveChangesAsync();
@@ -266,7 +276,17 @@ namespace BackendSharedfolder.Controllers
                 var (error, _) = await ValidarAccesoRecursoAsync(comparticion.TipoRecurso, recursoId.Value, usuarioId.Value);
                 if (error is not null) return error;
 
-                PermisosRecurso.Aplicar(comparticion, permiso);
+                var solicitados = ConstruirPermisos(dto.Ver, dto.Leer, dto.Descargar, dto.Imprimir,
+                    dto.Modificar, dto.Mover, dto.Copiar, dto.Eliminar, dto.Compartir, permiso);
+
+                if (!solicitados.Ver)
+                    return BadRequest(new MensajeDto("Todo permiso debe incluir al menos 'ver'."));
+
+                var propios = await PermisosDelRecursoAsync(comparticion.TipoRecurso, recursoId.Value, usuarioId.Value);
+                if (propios is null || !propios.Contiene(solicitados))
+                    return Forbidden("No puede otorgar permisos que usted mismo no tiene sobre este recurso.");
+
+                PermisosRecurso.AplicarFlags(comparticion, solicitados);
                 comparticion.FechaExpiracion = dto.FechaExpiracion;
                 comparticion.FechaModificacion = DateTime.Now;
 
@@ -431,6 +451,11 @@ namespace BackendSharedfolder.Controllers
                 CanModificar = comparticion.CanModificar,
                 CanEliminar = comparticion.CanEliminar,
                 CanImprimir = comparticion.CanImprimir,
+                CanDescargar = comparticion.CanDescargar,
+                CanMover = comparticion.CanMover,
+                CanCopiar = comparticion.CanCopiar,
+                CanCompartir = comparticion.CanCompartir,
+                Permisos = PermisosArchivo.DesdeComparticion(comparticion).Claves(),
                 Activo = comparticion.Activo,
                 FechaComparticion = comparticion.FechaComparticion,
                 FechaModificacion = comparticion.FechaModificacion,
@@ -440,5 +465,55 @@ namespace BackendSharedfolder.Controllers
         }
 
         private ObjectResult Forbidden(string mensaje) => StatusCode(StatusCodes.Status403Forbidden, new MensajeDto(mensaje));
+
+        /// <summary>
+        /// Convierte lo que llega del formulario en permisos concretos: si el cliente envía
+        /// flags granulares se respetan tal cual; si solo envía el nivel resumido se usan los
+        /// presets de siempre (ver, leer, editar, compartir).
+        /// </summary>
+        private static PermisosArchivo ConstruirPermisos(
+            bool? ver, bool? leer, bool? descargar, bool? imprimir,
+            bool? modificar, bool? mover, bool? copiar, bool? eliminar, bool? compartir,
+            string permiso)
+        {
+            bool tieneFlags = ver.HasValue || leer.HasValue || descargar.HasValue || imprimir.HasValue ||
+                              modificar.HasValue || mover.HasValue || copiar.HasValue ||
+                              eliminar.HasValue || compartir.HasValue;
+
+            if (!tieneFlags)
+            {
+                var preset = new Comparticion { TipoRecurso = "archivo", ModuloOrigen = "mis_archivos" };
+                PermisosRecurso.Aplicar(preset, permiso);
+                return PermisosArchivo.DesdeComparticion(preset);
+            }
+
+            bool v = ver ?? true;
+            bool l = leer ?? v;
+            return new PermisosArchivo
+            {
+                Ver = v,
+                Leer = l,
+                Descargar = descargar ?? l,
+                Imprimir = imprimir ?? l,
+                Modificar = modificar ?? false,
+                Mover = mover ?? false,
+                Copiar = copiar ?? l,
+                Eliminar = eliminar ?? false,
+                Compartir = compartir ?? false
+            };
+        }
+
+        /// <summary>Permisos efectivos del usuario sobre el recurso (null si no existe).</summary>
+        private async Task<PermisosArchivo?> PermisosDelRecursoAsync(string tipo, int recursoId, int usuarioId)
+        {
+            if (tipo == "archivo")
+            {
+                var acceso = await _acceso.ObtenerArchivoAsync(recursoId, usuarioId);
+                return acceso?.Permisos;
+            }
+
+            var accesoCarpeta = await _acceso.ObtenerCarpetaAsync(recursoId, usuarioId);
+            return accesoCarpeta?.Permisos;
+        }
     }
 }

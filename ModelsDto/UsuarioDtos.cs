@@ -112,6 +112,18 @@ namespace BackendSharedfolder.ModelsDto
         public bool Activo { get; set; } = true;
 
         /// <summary>
+        /// Contraseña definida por el administrador. Si se omite (o
+        /// GenerarContrasenaAutomatica = true) la API genera una segura y la devuelve una
+        /// sola vez en la respuesta. En ambos casos el usuario debe cambiarla al entrar.
+        /// </summary>
+        [MinLength(10, ErrorMessage = "La contraseña debe tener al menos 10 caracteres.")]
+        [MaxLength(128)]
+        public string? Contrasena { get; set; }
+
+        /// <summary>True (por defecto) para que la API genere la contraseña.</summary>
+        public bool GenerarContrasenaAutomatica { get; set; } = true;
+
+        /// <summary>
         /// Claves de los módulos a los que tendrá acceso (por ejemplo "banca-primer-piso").
         /// Si se omite o va vacío, hereda los módulos del rol.
         /// </summary>
@@ -157,6 +169,10 @@ namespace BackendSharedfolder.ModelsDto
         public string NombreUsuario { get; set; } = string.Empty;
         public string CorreoElectronico { get; set; } = string.Empty;
         public string ContrasenaTemporal { get; set; } = string.Empty;
+
+        /// <summary>True si la contraseña la definió el administrador y no la API.</summary>
+        public bool ContrasenaManual { get; set; }
+
         public bool RequiereCambioPassword { get; set; } = true;
         public string Mensaje { get; set; } = string.Empty;
         public List<string> Modulos { get; set; } = [];

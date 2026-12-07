@@ -50,7 +50,16 @@ namespace BackendSharedfolder.Controllers
                         Descripcion = n.Descripcion,
                         Activo = n.Activo,
                         FechaCreacion = n.FechaCreacion,
-                        FechaModificacion = n.FechaModificacion
+                        FechaModificacion = n.FechaModificacion,
+                        CanVer = n.CanVer,
+                        CanLeer = n.CanLeer,
+                        CanDescargar = n.CanDescargar,
+                        CanImprimir = n.CanImprimir,
+                        CanModificar = n.CanModificar,
+                        CanMover = n.CanMover,
+                        CanCopiar = n.CanCopiar,
+                        CanEliminar = n.CanEliminar,
+                        CanCompartir = n.CanCompartir
                     })
                     .ToListAsync();
 
@@ -81,7 +90,16 @@ namespace BackendSharedfolder.Controllers
                         Descripcion = n.Descripcion,
                         Activo = n.Activo,
                         FechaCreacion = n.FechaCreacion,
-                        FechaModificacion = n.FechaModificacion
+                        FechaModificacion = n.FechaModificacion,
+                        CanVer = n.CanVer,
+                        CanLeer = n.CanLeer,
+                        CanDescargar = n.CanDescargar,
+                        CanImprimir = n.CanImprimir,
+                        CanModificar = n.CanModificar,
+                        CanMover = n.CanMover,
+                        CanCopiar = n.CanCopiar,
+                        CanEliminar = n.CanEliminar,
+                        CanCompartir = n.CanCompartir
                     })
                     .FirstOrDefaultAsync();
 
@@ -118,7 +136,16 @@ namespace BackendSharedfolder.Controllers
                     Descripcion = dto.Descripcion,
                     Activo = dto.Activo,
                     FechaCreacion = DateTime.Now,
-                    FechaModificacion = DateTime.Now
+                    FechaModificacion = DateTime.Now,
+                    CanVer = dto.CanVer ?? true,
+                    CanLeer = dto.CanLeer ?? true,
+                    CanDescargar = dto.CanDescargar ?? true,
+                    CanImprimir = dto.CanImprimir ?? true,
+                    CanModificar = dto.CanModificar ?? true,
+                    CanMover = dto.CanMover ?? true,
+                    CanCopiar = dto.CanCopiar ?? true,
+                    CanEliminar = dto.CanEliminar ?? true,
+                    CanCompartir = dto.CanCompartir ?? false
                 };
 
                 _context.NivelesAcceso.Add(nivel);
@@ -149,6 +176,16 @@ namespace BackendSharedfolder.Controllers
                 if (dto.Nombre != null) nivel.Nombre = dto.Nombre;
                 if (dto.NumeroNivel.HasValue) nivel.NumeroNivel = dto.NumeroNivel.Value;
                 if (dto.Descripcion != null) nivel.Descripcion = dto.Descripcion;
+
+                if (dto.CanVer.HasValue) nivel.CanVer = dto.CanVer.Value;
+                if (dto.CanLeer.HasValue) nivel.CanLeer = dto.CanLeer.Value;
+                if (dto.CanDescargar.HasValue) nivel.CanDescargar = dto.CanDescargar.Value;
+                if (dto.CanImprimir.HasValue) nivel.CanImprimir = dto.CanImprimir.Value;
+                if (dto.CanModificar.HasValue) nivel.CanModificar = dto.CanModificar.Value;
+                if (dto.CanMover.HasValue) nivel.CanMover = dto.CanMover.Value;
+                if (dto.CanCopiar.HasValue) nivel.CanCopiar = dto.CanCopiar.Value;
+                if (dto.CanEliminar.HasValue) nivel.CanEliminar = dto.CanEliminar.Value;
+                if (dto.CanCompartir.HasValue) nivel.CanCompartir = dto.CanCompartir.Value;
 
                 nivel.FechaModificacion = DateTime.Now;
 

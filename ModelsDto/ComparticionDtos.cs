@@ -27,6 +27,19 @@ namespace BackendSharedfolder.ModelsDto
         [StringLength(20, ErrorMessage = "El permiso no puede exceder 20 caracteres.")]
         public required string Permiso { get; set; }
 
+        // ── Permisos granulares opcionales ────────────────────────────────────────────
+        // Si se envían, mandan sobre el nivel resumido. El servidor valida que el usuario no
+        // otorgue más de lo que él mismo tiene sobre el recurso.
+        public bool? Ver { get; set; }
+        public bool? Leer { get; set; }
+        public bool? Descargar { get; set; }
+        public bool? Imprimir { get; set; }
+        public bool? Modificar { get; set; }
+        public bool? Mover { get; set; }
+        public bool? Copiar { get; set; }
+        public bool? Eliminar { get; set; }
+        public bool? Compartir { get; set; }
+
         /// <summary>Fecha y hora de vencimiento del acceso; null = sin vencimiento.</summary>
         public DateTime? FechaExpiracion { get; set; }
     }
@@ -38,6 +51,16 @@ namespace BackendSharedfolder.ModelsDto
         [Required(ErrorMessage = "El permiso es obligatorio.")]
         [StringLength(20, ErrorMessage = "El permiso no puede exceder 20 caracteres.")]
         public required string Permiso { get; set; }
+
+        public bool? Ver { get; set; }
+        public bool? Leer { get; set; }
+        public bool? Descargar { get; set; }
+        public bool? Imprimir { get; set; }
+        public bool? Modificar { get; set; }
+        public bool? Mover { get; set; }
+        public bool? Copiar { get; set; }
+        public bool? Eliminar { get; set; }
+        public bool? Compartir { get; set; }
 
         /// <summary>Nueva fecha de vencimiento; null = sin vencimiento.</summary>
         public DateTime? FechaExpiracion { get; set; }
@@ -65,6 +88,14 @@ namespace BackendSharedfolder.ModelsDto
         public bool CanModificar { get; set; }
         public bool CanEliminar { get; set; }
         public bool CanImprimir { get; set; }
+        public bool CanDescargar { get; set; }
+        public bool CanMover { get; set; }
+        public bool CanCopiar { get; set; }
+        public bool CanCompartir { get; set; }
+
+        /// <summary>Permisos en texto: "ver", "leer", "descargar", "imprimir", ...</summary>
+        public List<string> Permisos { get; set; } = [];
+
         public bool Activo { get; set; }
         public DateTime FechaComparticion { get; set; }
         public DateTime FechaModificacion { get; set; }

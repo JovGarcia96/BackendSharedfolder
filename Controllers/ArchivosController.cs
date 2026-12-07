@@ -165,12 +165,16 @@ namespace BackendSharedfolder.Controllers
                         Modulo = archivo.ModuloOrigen,
                         CarpetaId = archivo.CarpetaId,
                         Detalles = $"Tamaño: {archivo.TamanoLegible}; MIME: {datos.TipoMime}",
-                        Ip = IpCliente
+                        Ip = IpCliente,
+                        DifusionGeneral = true
                     });
+
+                    var subido = Mapear(archivo, NivelPermiso.Propietario);
+                    subido.Permisos = PermisosArchivo.Todos.Claves();
 
                     var respuesta = new ArchivoSubidaRespuestaDto
                     {
-                        Archivo = Mapear(archivo, NivelPermiso.Propietario),
+                        Archivo = subido,
                         HashSha256 = datos.HashSha256,
                         TipoMime = datos.TipoMime
                     };
@@ -257,9 +261,12 @@ namespace BackendSharedfolder.Controllers
                     .OrderByDescending(a => a.FechaModificacion)
                     .ToListAsync();
 
-                var dto = archivos
-                    .Select(a => Mapear(a, contexto.NivelArchivo(a.Id, a.CarpetaId, a.UsuarioPropietarioId)))
-                    .ToList();
+                var dto = archivos.Select(a =>
+                {
+                    var item = Mapear(a, contexto.NivelArchivo(a.Id, a.CarpetaId, a.UsuarioPropietarioId));
+                    item.Permisos = contexto.PermisosArchivoEfectivos(a.Id, a.CarpetaId, a.UsuarioPropietarioId).Claves();
+                    return item;
+                }).ToList();
 
                 return Ok(dto);
             }
@@ -583,6 +590,7 @@ namespace BackendSharedfolder.Controllers
                     {
                         var destino = await _acceso.ObtenerCarpetaAsync(dto.IdCarpeta.Value, usuarioId.Value);
                         if (destino is null) return NotFound(new MensajeDto("La carpeta destino no existe."));
+                        if (!acceso.PuedeMover) return Forbidden("No tiene permiso para mover este archivo.");
                         if (!destino.PuedeEditar) return Forbidden("No tiene permiso para mover archivos a esa carpeta.");
                     }
 
@@ -623,7 +631,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = archivo.ModuloOrigen,
                     CarpetaId = archivo.CarpetaId,
                     Detalles = $"Nombre anterior: {nombreAnterior}",
-                    Ip = IpCliente
+                    Ip = IpCliente,
+                    DifusionGeneral = true
                 });
 
                 return Ok(Mapear(archivo, acceso.Nivel));
@@ -657,7 +666,7 @@ namespace BackendSharedfolder.Controllers
             {
                 var acceso = await _acceso.ObtenerArchivoAsync(id, usuarioId.Value);
                 if (acceso is null) return NotFound(new MensajeDto("Archivo no encontrado."));
-                if (!acceso.PuedeCompartir) return Forbidden("No tiene permiso para eliminar este archivo.");
+                if (!acceso.PuedeEliminar) return Forbidden("No tiene permiso para eliminar este archivo.");
 
                 var archivo = await _context.Archivos
                     .Include(a => a.UsuarioPropietario)
@@ -722,7 +731,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = archivo.ModuloOrigen,
                     CarpetaId = archivo.CarpetaId,
                     Detalles = "Baja lógica del archivo.",
-                    Ip = IpCliente
+                    Ip = IpCliente,
+                    DifusionGeneral = true
                 });
 
                 return Ok(new MensajeDto("Archivo eliminado correctamente."));
@@ -737,6 +747,185 @@ namespace BackendSharedfolder.Controllers
         // ────────────────────────────────────────────────────────────────────────────────
         // Auxiliares
         // ────────────────────────────────────────────────────────────────────────────────
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // POST: api/Archivos/5/copiar?carpetaDestinoId=3
+        // ═══════════════════════════════════════════════════════════════════════════════
+        /// <summary>
+        /// Crea una copia del archivo en la carpeta indicada (o en Mis Archivos si se omite).
+        /// Exige el permiso "copiar" sobre el original y "modificar" sobre la carpeta destino.
+        /// La copia reutiliza el mismo blob (no duplica el binario en Azure) y queda con su
+        /// propio registro, propietario e historial.
+        /// </summary>
+        [HttpPost("{id:int}/copiar")]
+        [ProducesResponseType(typeof(ArchivoRespuestaDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Copiar(int id, [FromQuery] int? carpetaDestinoId = null, CancellationToken ct = default)
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null) return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            try
+            {
+                var acceso = await _acceso.ObtenerArchivoAsync(id, usuarioId.Value);
+                if (acceso is null) return NotFound(new MensajeDto("Archivo no encontrado."));
+                if (!acceso.PuedeCopiar) return Forbidden("No tiene permiso para copiar este archivo.");
+                if (!acceso.PuedeVer) return Forbidden("No tiene permiso para ver este archivo.");
+
+                if (carpetaDestinoId.HasValue)
+                {
+                    var destino = await _acceso.ObtenerCarpetaAsync(carpetaDestinoId.Value, usuarioId.Value);
+                    if (destino is null) return NotFound(new MensajeDto("La carpeta destino no existe."));
+                    if (!destino.PuedeEditar) return Forbidden("No tiene permiso para copiar archivos a esa carpeta.");
+                }
+
+                var original = acceso.Archivo;
+                var ahora = DateTime.Now;
+                var copia = new Archivo
+                {
+                    Nombre = $"Copia de {original.Nombre}",
+                    CarpetaId = carpetaDestinoId,
+                    UsuarioPropietarioId = usuarioId.Value,
+                    CreadoPorUsuarioId = usuarioId.Value,
+                    TipoArchivo = original.TipoArchivo,
+                    Extension = original.Extension,
+                    Tamano = original.Tamano,
+                    TamanoLegible = original.TamanoLegible,
+                    RutaArchivo = original.RutaArchivo,
+                    NombreBlobAzure = original.NombreBlobAzure,
+                    ContenedorAzure = original.ContenedorAzure,
+                    RutaAzure = original.RutaAzure,
+                    Status = "disponible",
+                    Requerido = false,
+                    ModuloOrigen = original.ModuloOrigen,
+                    Eliminada = false,
+                    FechaCreacion = ahora,
+                    FechaModificacion = ahora
+                };
+
+                _context.Archivos.Add(copia);
+
+                if (carpetaDestinoId.HasValue)
+                {
+                    var carpeta = await _context.Carpetas.FirstOrDefaultAsync(c => c.Id == carpetaDestinoId.Value, ct);
+                    if (carpeta is not null)
+                    {
+                        carpeta.TamanoTotal += copia.Tamano;
+                        carpeta.FechaModificacion = ahora;
+                    }
+                }
+
+                await _context.SaveChangesAsync(ct);
+
+                _context.HistorialArchivos.Add(new HistorialArchivo
+                {
+                    ArchivoId = copia.Id,
+                    UsuarioId = usuarioId.Value,
+                    Accion = "creado",
+                    NombreNuevo = copia.Nombre,
+                    CarpetaNuevaId = copia.CarpetaId,
+                    TamanoNuevo = copia.Tamano,
+                    Detalles = $"Copia del archivo {original.Id} («{original.Nombre}»); IP: {IpCliente}",
+                    FechaAccion = ahora
+                });
+                await _context.SaveChangesAsync(ct);
+
+                await RegistroActividad.RegistrarAsync(
+                    _context, usuarioId.Value, "copio", "archivo", copia.Id, copia.Nombre,
+                    copia.ModuloOrigen, $"Origen: archivo {original.Id}", ip: IpCliente);
+
+                await _eventos.RegistrarAsync(new EventoDocumento
+                {
+                    ActorId = usuarioId.Value,
+                    Accion = "copio",
+                    TipoRecurso = "archivo",
+                    RecursoId = copia.Id,
+                    RecursoNombre = copia.Nombre,
+                    Modulo = copia.ModuloOrigen,
+                    CarpetaId = copia.CarpetaId,
+                    Detalles = $"Copia de «{original.Nombre}»",
+                    Ip = IpCliente,
+                    DifusionGeneral = true
+                }, ct);
+
+                var creado = await _context.Archivos
+                    .Include(a => a.UsuarioPropietario)
+                    .Include(a => a.Carpeta)
+                    .FirstAsync(a => a.Id == copia.Id, ct);
+
+                return CreatedAtAction(nameof(Get), new { id = copia.Id }, Mapear(creado, NivelPermiso.Propietario));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al copiar el archivo {ArchivoId}", id);
+                return StatusCode(500, new MensajeDto("Error interno al copiar el archivo."));
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // POST: api/Archivos/5/imprimir
+        // ═══════════════════════════════════════════════════════════════════════════════
+        /// <summary>
+        /// Deja constancia de que el usuario mandó el archivo a impresión. La impresión ocurre
+        /// en el navegador; este endpoint valida el permiso "imprimir" y registra el evento
+        /// para que quede en el historial y en la campana de notificaciones.
+        /// </summary>
+        [HttpPost("{id:int}/imprimir")]
+        [ProducesResponseType(typeof(MensajeDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Imprimir(int id, CancellationToken ct = default)
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null) return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            try
+            {
+                var acceso = await _acceso.ObtenerArchivoAsync(id, usuarioId.Value);
+                if (acceso is null) return NotFound(new MensajeDto("Archivo no encontrado."));
+                if (!acceso.PuedeImprimir) return Forbidden("No tiene permiso para imprimir este archivo.");
+
+                var archivo = acceso.Archivo;
+
+                _context.HistorialArchivos.Add(new HistorialArchivo
+                {
+                    ArchivoId = archivo.Id,
+                    UsuarioId = usuarioId.Value,
+                    Accion = "imprimio",
+                    NombreAnterior = archivo.Nombre,
+                    NombreNuevo = archivo.Nombre,
+                    Detalles = $"Impresión solicitada; IP: {IpCliente}",
+                    FechaAccion = DateTime.Now
+                });
+                await _context.SaveChangesAsync(ct);
+
+                await RegistroActividad.RegistrarAsync(
+                    _context, usuarioId.Value, "imprimio", "archivo", archivo.Id, archivo.Nombre,
+                    archivo.ModuloOrigen, "Envío a impresión", ip: IpCliente);
+
+                await _eventos.RegistrarAsync(new EventoDocumento
+                {
+                    ActorId = usuarioId.Value,
+                    Accion = "imprimio",
+                    TipoRecurso = "archivo",
+                    RecursoId = archivo.Id,
+                    RecursoNombre = archivo.Nombre,
+                    Modulo = archivo.ModuloOrigen,
+                    CarpetaId = archivo.CarpetaId,
+                    Detalles = "Impresión del archivo.",
+                    Ip = IpCliente,
+                    DifusionGeneral = true
+                }, ct);
+
+                return Ok(new MensajeDto("Impresión registrada."));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al registrar la impresión del archivo {ArchivoId}", id);
+                return StatusCode(500, new MensajeDto("Error interno al registrar la impresión."));
+            }
+        }
 
         /// <summary>
         /// Convierte la entidad en DTO. No expone ruta_archivo ni nombre_blob_azure: esos datos
@@ -757,6 +946,7 @@ namespace BackendSharedfolder.Controllers
             CarpetaNombre = archivo.Carpeta != null ? archivo.Carpeta.Nombre : null,
             EsPropietario = nivel == NivelPermiso.Propietario,
             NivelAcceso = PermisosRecurso.Nombre(nivel),
+            Permisos = nivel == NivelPermiso.Propietario ? PermisosArchivo.Todos.Claves() : new List<string>(),
             Status = archivo.Status,
             Requerido = archivo.Requerido,
             ModuloOrigen = archivo.ModuloOrigen,

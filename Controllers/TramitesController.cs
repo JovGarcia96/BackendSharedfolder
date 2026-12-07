@@ -267,7 +267,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = Modulo,
                     CarpetaId = documento.CarpetaId,
                     Detalles = nota,
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return Ok(new MensajeDto($"Documento marcado como {estado}."));
@@ -399,7 +400,8 @@ namespace BackendSharedfolder.Controllers
                     CarpetaId = carpetaId,
                     Detalles = $"Acceso «{nivel}» para {destino.NombreCompleto}." +
                                (expiracion is null ? string.Empty : $" Vence el {expiracion:dd/MM/yyyy}."),
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return Ok(new

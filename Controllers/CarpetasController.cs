@@ -87,7 +87,11 @@ namespace BackendSharedfolder.Controllers
                 if (!string.IsNullOrWhiteSpace(moduloOrigen))
                 {
                     var modulo = moduloOrigen.Trim();
-                    consulta = consulta.Where(c => c.ModuloOrigen == modulo);
+                    // Las carpetas compartidas desde otro módulo (por ejemplo Trámites Notariales)
+                    // también se listan para que el usuario las vea en su banca asignada.
+                    consulta = incluirCompartidas
+                        ? consulta.Where(c => c.ModuloOrigen == modulo || c.UsuarioPropietarioId != usuarioId.Value)
+                        : consulta.Where(c => c.ModuloOrigen == modulo);
                 }
 
                 var carpetas = await consulta.OrderBy(c => c.Nombre).ToListAsync();
@@ -259,7 +263,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = carpeta.ModuloOrigen,
                     CarpetaId = carpeta.CarpetaPadreId ?? carpeta.Id,
                     Detalles = $"Carpeta padre: {carpeta.CarpetaPadreId?.ToString() ?? "raíz"}",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 var contexto = await _acceso.ConstruirContextoAsync(usuarioId.Value);
@@ -331,6 +336,7 @@ namespace BackendSharedfolder.Controllers
                     {
                         var nuevoPadre = await _acceso.ObtenerCarpetaAsync(dto.CarpetaPadreId.Value, usuarioId.Value);
                         if (nuevoPadre is null) return NotFound(new MensajeDto("La carpeta destino no existe."));
+                        if (!acceso.PuedeMover) return Forbidden("No tiene permiso para mover esta carpeta.");
                         if (!nuevoPadre.PuedeEditar) return Forbidden("No tiene permiso para mover contenido a esa carpeta.");
 
                         if (await EsDescendienteAsync(dto.CarpetaPadreId.Value, id))
@@ -357,7 +363,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = carpeta.ModuloOrigen,
                     CarpetaId = carpeta.Id,
                     Detalles = $"Carpeta padre: {carpeta.CarpetaPadreId?.ToString() ?? "raíz"}",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 var contexto = await _acceso.ConstruirContextoAsync(usuarioId.Value);
@@ -395,7 +402,7 @@ namespace BackendSharedfolder.Controllers
             {
                 var acceso = await _acceso.ObtenerCarpetaAsync(id, usuarioId.Value);
                 if (acceso is null) return NotFound(new MensajeDto("Carpeta no encontrada."));
-                if (!acceso.PuedeCompartir) return Forbidden("No tiene permiso para eliminar esta carpeta.");
+                if (!acceso.PuedeEliminar) return Forbidden("No tiene permiso para eliminar esta carpeta.");
 
                 var tieneSubcarpetas = await _context.Carpetas.AnyAsync(c => c.CarpetaPadreId == id && !c.Eliminada && c.Activo);
                 if (tieneSubcarpetas)
@@ -429,7 +436,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = carpeta.ModuloOrigen,
                     CarpetaId = carpeta.CarpetaPadreId,
                     Detalles = "Baja lógica de la carpeta.",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return Ok(new MensajeDto("Carpeta eliminada correctamente."));
@@ -483,6 +491,7 @@ namespace BackendSharedfolder.Controllers
                     UsuarioPropietarioId = c.UsuarioPropietarioId,
                     EsPropietario = nivel == NivelPermiso.Propietario,
                     NivelAcceso = PermisosRecurso.Nombre(nivel),
+                    Permisos = contexto.PermisosCarpeta(c.Id).Claves(),
                     ModuloOrigen = c.ModuloOrigen,
                     TipoPersona = c.TipoPersona,
                     TamanoTotal = c.TamanoTotal,

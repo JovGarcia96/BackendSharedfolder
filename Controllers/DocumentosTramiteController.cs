@@ -386,7 +386,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = "tramites_notariales",
                     CarpetaId = dto.CarpetaId,
                     Detalles = "Documento de trámite registrado.",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return CreatedAtAction(nameof(GetPorId), new { id = documento.IdDocumentoTramites }, new
@@ -507,7 +508,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = "tramites_notariales",
                     CarpetaId = documento.CarpetaId,
                     Detalles = "Documento de trámite actualizado.",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return Ok(new MensajeDto("Documento de trámite actualizado correctamente."));
@@ -564,7 +566,8 @@ namespace BackendSharedfolder.Controllers
                     Modulo = "tramites_notariales",
                     CarpetaId = documento.CarpetaId,
                     Detalles = "Documento de trámite dado de baja.",
-                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    DifusionGeneral = true
                 });
 
                 return Ok(new MensajeDto("Documento de trámite eliminado correctamente."));

@@ -4,6 +4,7 @@ using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using BackendSharedfolder.Security;
+using BackendSharedfolder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -33,12 +34,15 @@ namespace BackendSharedfolder.Controllers
         private readonly ApplicationDbContext _context;
         private readonly PasswordHasher _hasher;
         private readonly ILogger<UsuariosController> _logger;
+        private readonly Services.NotificacionEventoService _eventos;
 
-        public UsuariosController(ApplicationDbContext context, PasswordHasher hasher, ILogger<UsuariosController> logger)
+        public UsuariosController(ApplicationDbContext context, PasswordHasher hasher,
+            ILogger<UsuariosController> logger, Services.NotificacionEventoService eventos)
         {
             _context = context;
             _hasher = hasher;
             _logger = logger;
+            _eventos = eventos;
         }
 
         private string? IpCliente => HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -283,7 +287,14 @@ namespace BackendSharedfolder.Controllers
                 if (errorModulo is not null)
                     return BadRequest(new MensajeDto(errorModulo));
 
-                string contrasenaTemporal = GenerarContrasenaTemporal();
+                // Contraseña: la define el administrador o la genera la API con CSPRNG.
+                // En ambos casos se marca para cambio obligatorio en el primer inicio de sesión.
+                bool contrasenaManual = !dto.GenerarContrasenaAutomatica && !string.IsNullOrWhiteSpace(dto.Contrasena);
+                if (contrasenaManual && !EsContrasenaSegura(dto.Contrasena!))
+                    return BadRequest(new MensajeDto(
+                        "La contraseña debe tener al menos 10 caracteres e incluir mayúscula, minúscula, número y símbolo."));
+
+                string contrasenaTemporal = contrasenaManual ? dto.Contrasena!.Trim() : GenerarContrasenaTemporal();
 
                 var usuario = new Usuario
                 {
@@ -321,10 +332,26 @@ namespace BackendSharedfolder.Controllers
                     NombreUsuario = usuario.NombreUsuario,
                     CorreoElectronico = usuario.CorreoElectronico,
                     ContrasenaTemporal = contrasenaTemporal,
+                    ContrasenaManual = contrasenaManual,
                     RequiereCambioPassword = true,
-                    Mensaje = "Usuario creado. Entregue la contraseña temporal por un canal seguro: no volverá a mostrarse.",
+                    Mensaje = "Usuario creado. Entregue la contraseña por un canal seguro: no volverá a mostrarse.",
                     Modulos = modulos.Select(m => m.Clave).ToList()
                 };
+
+                // Aviso general: el alta se ve en la campana de todos los usuarios y deja
+                // constancia en la bitácora con el nivel y el rol asignados.
+                await _eventos.RegistrarAsync(new EventoDocumento
+                {
+                    ActorId = JwtServices.ObtenerUsuarioId(User) ?? usuario.IdUsuario,
+                    Accion = "creo",
+                    TipoRecurso = "usuario",
+                    RecursoId = usuario.IdUsuario,
+                    RecursoNombre = usuario.NombreCompleto,
+                    Modulo = "panel-control",
+                    Detalles = $"Nivel: {nivel.Nombre}; rol: {rol.Nombre}; usuario: {usuario.NombreUsuario}",
+                    Ip = IpCliente,
+                    DifusionGeneral = true
+                });
 
                 return CreatedAtAction(nameof(GetPorId), new { id = usuario.IdUsuario }, respuesta);
             }
@@ -947,6 +974,14 @@ namespace BackendSharedfolder.Controllers
         /// Genera una contraseña temporal de 12 caracteres con mayúscula, minúscula,
         /// dígito y símbolo garantizados, sin caracteres ambiguos (0/O, 1/l/I).
         /// </summary>
+        /// <summary>Reglas mínimas para una contraseña definida manualmente.</summary>
+        private static bool EsContrasenaSegura(string contrasena) =>
+            contrasena.Length >= 10 &&
+            contrasena.Any(char.IsUpper) &&
+            contrasena.Any(char.IsLower) &&
+            contrasena.Any(char.IsDigit) &&
+            contrasena.Any(c => !char.IsLetterOrDigit(c));
+
         private static string GenerarContrasenaTemporal(int longitud = 12)
         {
             const string mayusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";

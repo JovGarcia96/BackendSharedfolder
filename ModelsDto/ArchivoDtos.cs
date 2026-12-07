@@ -65,6 +65,9 @@ namespace BackendSharedfolder.ModelsDto
         /// <summary>Nivel efectivo del usuario: propietario, compartir, editar, leer, ver o ninguno.</summary>
         public string NivelAcceso { get; set; } = "ninguno";
 
+        /// <summary>Permisos granulares efectivos del usuario sobre el archivo.</summary>
+        public List<string> Permisos { get; set; } = new();
+
         public string Status { get; set; } = string.Empty;
         public bool Requerido { get; set; }
         public string ModuloOrigen { get; set; } = string.Empty;

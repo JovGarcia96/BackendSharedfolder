@@ -74,12 +74,31 @@ namespace BackendSharedfolder.Security
             comparticion.CanVer = true;
             comparticion.CanLeer = permiso is Leer or Editar or Compartir;
             comparticion.CanImprimir = comparticion.CanLeer;
+            comparticion.CanDescargar = comparticion.CanLeer;
+            comparticion.CanCopiar = comparticion.CanLeer;
             comparticion.CanEscribir = permiso is Editar or Compartir;
             comparticion.CanModificar = comparticion.CanEscribir;
+            comparticion.CanMover = comparticion.CanEscribir;
 
             // can_eliminar es el flag de mayor privilegio y funciona como marca del nivel
             // "compartir": solo ese nivel permite administrar la compartición y borrar.
             comparticion.CanEliminar = permiso == Compartir;
+            comparticion.CanCompartir = permiso == Compartir;
+        }
+
+        /// <summary>Aplica sobre la fila los flags granulares elegidos en la interfaz.</summary>
+        public static void AplicarFlags(Comparticion comparticion, PermisosArchivo permisos)
+        {
+            comparticion.CanVer = permisos.Ver;
+            comparticion.CanLeer = permisos.Leer;
+            comparticion.CanDescargar = permisos.Descargar;
+            comparticion.CanImprimir = permisos.Imprimir;
+            comparticion.CanEscribir = permisos.Modificar || permisos.Mover;
+            comparticion.CanModificar = permisos.Modificar;
+            comparticion.CanMover = permisos.Mover;
+            comparticion.CanCopiar = permisos.Copiar;
+            comparticion.CanEliminar = permisos.Eliminar;
+            comparticion.CanCompartir = permisos.Compartir;
         }
 
         /// <summary>
@@ -119,11 +138,18 @@ namespace BackendSharedfolder.Security
         /// <summary>Cadena de carpetas desde la que contiene al archivo hasta la raíz.</summary>
         public IReadOnlyList<Carpeta> RutaCarpetas { get; init; } = Array.Empty<Carpeta>();
 
+        /// <summary>Permisos efectivos (compartición ∩ nivel ∩ rol) sobre el archivo.</summary>
+        public PermisosArchivo Permisos { get; init; } = PermisosArchivo.Ninguno;
+
         public bool EsPropietario => Nivel == NivelPermiso.Propietario;
-        public bool PuedeVer => Nivel >= NivelPermiso.Ver;
-        public bool PuedeDescargar => Nivel >= NivelPermiso.Leer;
-        public bool PuedeEditar => Nivel >= NivelPermiso.Editar;
-        public bool PuedeCompartir => Nivel >= NivelPermiso.Compartir;
+        public bool PuedeVer => Permisos.Ver;
+        public bool PuedeDescargar => Permisos.Descargar;
+        public bool PuedeImprimir => Permisos.Imprimir;
+        public bool PuedeEditar => Permisos.Modificar;
+        public bool PuedeMover => Permisos.Mover;
+        public bool PuedeCopiar => Permisos.Copiar;
+        public bool PuedeEliminar => Permisos.Eliminar;
+        public bool PuedeCompartir => Permisos.Compartir;
     }
 
     /// <summary>Resultado de evaluar el acceso de un usuario a una carpeta.</summary>
@@ -133,11 +159,18 @@ namespace BackendSharedfolder.Security
         public required NivelPermiso Nivel { get; init; }
         public IReadOnlyList<Carpeta> RutaCarpetas { get; init; } = Array.Empty<Carpeta>();
 
+        /// <summary>Permisos efectivos (compartición ∩ nivel ∩ rol) sobre la carpeta.</summary>
+        public PermisosArchivo Permisos { get; init; } = PermisosArchivo.Ninguno;
+
         public bool EsPropietario => Nivel == NivelPermiso.Propietario;
-        public bool PuedeVer => Nivel >= NivelPermiso.Ver;
-        public bool PuedeDescargar => Nivel >= NivelPermiso.Leer;
-        public bool PuedeEditar => Nivel >= NivelPermiso.Editar;
-        public bool PuedeCompartir => Nivel >= NivelPermiso.Compartir;
+        public bool PuedeVer => Permisos.Ver;
+        public bool PuedeDescargar => Permisos.Descargar;
+        public bool PuedeImprimir => Permisos.Imprimir;
+        public bool PuedeEditar => Permisos.Modificar;
+        public bool PuedeMover => Permisos.Mover;
+        public bool PuedeCopiar => Permisos.Copiar;
+        public bool PuedeEliminar => Permisos.Eliminar;
+        public bool PuedeCompartir => Permisos.Compartir;
     }
 
     /// <summary>
@@ -163,10 +196,52 @@ namespace BackendSharedfolder.Security
         private const int ProfundidadMaxima = 50;
 
         private readonly ApplicationDbContext _context;
+        private readonly Dictionary<int, PermisosArchivo> _permisosUsuario = new();
 
         public AccesoRecurso(ApplicationDbContext context)
         {
             _context = context;
+        }
+
+        /// <summary>
+        /// Permisos máximos del usuario según su nivel de acceso (Banca Primer Piso, Segundo
+        /// Piso, etc.) y su rol. El administrador (rol "Administrador" o nivel 1) siempre
+        /// conserva todos los permisos para no quedar bloqueado por una configuración nueva.
+        /// El resultado se memoriza por petición: se consulta una sola vez por usuario.
+        /// </summary>
+        public async Task<PermisosArchivo> PermisosUsuarioAsync(int usuarioId)
+        {
+            if (_permisosUsuario.TryGetValue(usuarioId, out var memorizado))
+                return memorizado;
+
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .Where(u => u.IdUsuario == usuarioId)
+                .Select(u => new { u.RolId, u.NivelAccesoId })
+                .FirstOrDefaultAsync();
+
+            if (usuario is null) return Guardar(usuarioId, PermisosArchivo.Ninguno);
+
+            var rol = await _context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Id == usuario.RolId);
+            var nivel = await _context.NivelesAcceso.AsNoTracking().FirstOrDefaultAsync(n => n.Id_Nivel == usuario.NivelAccesoId);
+
+            bool esAdministrador =
+                (rol is not null && string.Equals(rol.Nombre, "Administrador", StringComparison.OrdinalIgnoreCase)) ||
+                (nivel is not null && nivel.NumeroNivel == 1);
+
+            if (esAdministrador) return Guardar(usuarioId, PermisosArchivo.Todos);
+
+            var efectivos = PermisosArchivo.Intersecar(
+                PermisosArchivo.DesdeRol(rol),
+                PermisosArchivo.DesdeNivel(nivel));
+
+            return Guardar(usuarioId, efectivos);
+        }
+
+        private PermisosArchivo Guardar(int usuarioId, PermisosArchivo permisos)
+        {
+            _permisosUsuario[usuarioId] = permisos;
+            return permisos;
         }
 
         /// <summary>
@@ -189,7 +264,13 @@ namespace BackendSharedfolder.Security
                 : new List<Carpeta>();
 
             if (archivo.UsuarioPropietarioId == usuarioId || ruta.Any(c => c.UsuarioPropietarioId == usuarioId))
-                return new AccesoArchivo { Archivo = archivo, Nivel = NivelPermiso.Propietario, RutaCarpetas = ruta };
+                return new AccesoArchivo
+                {
+                    Archivo = archivo,
+                    Nivel = NivelPermiso.Propietario,
+                    Permisos = PermisosArchivo.Todos,
+                    RutaCarpetas = ruta
+                };
 
             var idsCarpetas = ruta.Select(c => c.Id).ToList();
             var compartidas = await _context.Comparticiones
@@ -200,10 +281,14 @@ namespace BackendSharedfolder.Security
                              (c.TipoRecurso == "carpeta" && c.RecursoCarpetaId != null && idsCarpetas.Contains(c.RecursoCarpetaId.Value))))
                 .ToListAsync();
 
+            var otorgados = Combinar(compartidas);
+            var efectivos = PermisosArchivo.Intersecar(otorgados, await PermisosUsuarioAsync(usuarioId));
+
             return new AccesoArchivo
             {
                 Archivo = archivo,
-                Nivel = NivelMaximo(compartidas),
+                Nivel = efectivos.Nivel,
+                Permisos = efectivos,
                 RutaCarpetas = ruta
             };
         }
@@ -222,7 +307,13 @@ namespace BackendSharedfolder.Security
             var ruta = await ObtenerRutaCarpetasAsync(carpetaId);
 
             if (carpeta.UsuarioPropietarioId == usuarioId || ruta.Any(c => c.UsuarioPropietarioId == usuarioId))
-                return new AccesoCarpeta { Carpeta = carpeta, Nivel = NivelPermiso.Propietario, RutaCarpetas = ruta };
+                return new AccesoCarpeta
+                {
+                    Carpeta = carpeta,
+                    Nivel = NivelPermiso.Propietario,
+                    Permisos = PermisosArchivo.Todos,
+                    RutaCarpetas = ruta
+                };
 
             var ids = ruta.Select(c => c.Id).ToList();
             var compartidas = await _context.Comparticiones
@@ -232,10 +323,14 @@ namespace BackendSharedfolder.Security
                             c.RecursoCarpetaId != null && ids.Contains(c.RecursoCarpetaId.Value))
                 .ToListAsync();
 
+            var otorgados = Combinar(compartidas);
+            var efectivos = PermisosArchivo.Intersecar(otorgados, await PermisosUsuarioAsync(usuarioId));
+
             return new AccesoCarpeta
             {
                 Carpeta = carpeta,
-                Nivel = NivelMaximo(compartidas),
+                Nivel = efectivos.Nivel,
+                Permisos = efectivos,
                 RutaCarpetas = ruta
             };
         }
@@ -285,7 +380,22 @@ namespace BackendSharedfolder.Security
                 }
             }
 
-            return new ContextoAcceso(usuarioId, carpetas, nivelesCarpeta, nivelesArchivo);
+            // Permisos granulares: se combinan todas las comparticiones del mismo recurso y se
+            // limitan después con el rol y el nivel de acceso del usuario.
+            var permisosCarpeta = compartidas
+                .Where(c => c.TipoRecurso == "carpeta" && c.RecursoCarpetaId != null)
+                .GroupBy(c => c.RecursoCarpetaId!.Value)
+                .ToDictionary(g => g.Key, g => Combinar(g));
+
+            var permisosArchivo = compartidas
+                .Where(c => c.TipoRecurso == "archivo" && c.RecursoArchivoId != null)
+                .GroupBy(c => c.RecursoArchivoId!.Value)
+                .ToDictionary(g => g.Key, g => Combinar(g));
+
+            var permisosUsuario = await PermisosUsuarioAsync(usuarioId);
+
+            return new ContextoAcceso(usuarioId, carpetas, nivelesCarpeta, nivelesArchivo,
+                permisosCarpeta, permisosArchivo, permisosUsuario);
         }
 
         /// <summary>
@@ -312,15 +422,29 @@ namespace BackendSharedfolder.Security
             return ruta;
         }
 
-        private static NivelPermiso NivelMaximo(IEnumerable<Comparticion> comparticiones)
+        /// <summary>
+        /// Une los permisos de varias comparticiones sobre el mismo recurso (por ejemplo, una
+        /// directa al archivo y otra heredada de la carpeta): gana el permiso más amplio.
+        /// </summary>
+        private static PermisosArchivo Combinar(IEnumerable<Comparticion> comparticiones)
         {
-            var nivel = NivelPermiso.Ninguno;
+            bool ver = false, leer = false, descargar = false, imprimir = false;
+            bool modificar = false, mover = false, copiar = false, eliminar = false, compartir = false;
+
             foreach (var comparticion in comparticiones)
             {
-                var evaluado = PermisosRecurso.Nivel(comparticion);
-                if (evaluado > nivel) nivel = evaluado;
+                var p = PermisosArchivo.DesdeComparticion(comparticion);
+                ver |= p.Ver; leer |= p.Leer; descargar |= p.Descargar; imprimir |= p.Imprimir;
+                modificar |= p.Modificar; mover |= p.Mover; copiar |= p.Copiar;
+                eliminar |= p.Eliminar; compartir |= p.Compartir;
             }
-            return nivel;
+
+            return new PermisosArchivo
+            {
+                Ver = ver, Leer = leer, Descargar = descargar, Imprimir = imprimir,
+                Modificar = modificar, Mover = mover, Copiar = copiar,
+                Eliminar = eliminar, Compartir = compartir
+            };
         }
 
     }
@@ -337,17 +461,26 @@ namespace BackendSharedfolder.Security
         private readonly Dictionary<int, CarpetaBasica> _carpetas;
         private readonly Dictionary<int, NivelPermiso> _nivelesCarpeta;
         private readonly Dictionary<int, NivelPermiso> _nivelesArchivo;
+        private readonly Dictionary<int, PermisosArchivo> _permisosCarpeta;
+        private readonly Dictionary<int, PermisosArchivo> _permisosArchivo;
+        private readonly PermisosArchivo _permisosUsuario;
 
         internal ContextoAcceso(
             int usuarioId,
             IEnumerable<CarpetaBasica> carpetas,
             Dictionary<int, NivelPermiso> nivelesCarpeta,
-            Dictionary<int, NivelPermiso> nivelesArchivo)
+            Dictionary<int, NivelPermiso> nivelesArchivo,
+            Dictionary<int, PermisosArchivo>? permisosCarpeta = null,
+            Dictionary<int, PermisosArchivo>? permisosArchivo = null,
+            PermisosArchivo? permisosUsuario = null)
         {
             _usuarioId = usuarioId;
             _carpetas = carpetas.ToDictionary(c => c.Id);
             _nivelesCarpeta = nivelesCarpeta;
             _nivelesArchivo = nivelesArchivo;
+            _permisosCarpeta = permisosCarpeta ?? new();
+            _permisosArchivo = permisosArchivo ?? new();
+            _permisosUsuario = permisosUsuario ?? PermisosArchivo.Todos;
 
             CarpetasVisibles = _carpetas.Keys
                 .Where(id => NivelCarpeta(id) >= NivelPermiso.Ver)
@@ -392,6 +525,43 @@ namespace BackendSharedfolder.Security
                 nivel = directo;
 
             return nivel;
+        }
+
+        /// <summary>
+        /// Permisos granulares efectivos sobre una carpeta: unión de las comparticiones de la
+        /// carpeta y sus ancestros, limitada por el rol y el nivel de acceso del usuario.
+        /// </summary>
+        public PermisosArchivo PermisosCarpeta(int? carpetaId)
+        {
+            if (carpetaId is not int id) return PermisosArchivo.Ninguno;
+            if (NivelCarpeta(id) == NivelPermiso.Propietario) return PermisosArchivo.Todos;
+
+            var otorgados = PermisosArchivo.Ninguno;
+            int? actual = id;
+            int guarda = 0;
+
+            while (actual is int actualId && guarda++ < ProfundidadMaxima)
+            {
+                if (_permisosCarpeta.TryGetValue(actualId, out var deCarpeta))
+                    otorgados = PermisosArchivo.Unir(otorgados, deCarpeta);
+
+                if (!_carpetas.TryGetValue(actualId, out var basica)) break;
+                actual = basica.CarpetaPadreId;
+            }
+
+            return PermisosArchivo.Intersecar(otorgados, _permisosUsuario);
+        }
+
+        /// <summary>Permisos granulares efectivos sobre un archivo (compartición directa o de su carpeta).</summary>
+        public PermisosArchivo PermisosArchivoEfectivos(int archivoId, int? carpetaId, int usuarioPropietarioId)
+        {
+            if (usuarioPropietarioId == _usuarioId) return PermisosArchivo.Todos;
+
+            var permisos = PermisosCarpeta(carpetaId);
+            if (_permisosArchivo.TryGetValue(archivoId, out var directo))
+                permisos = PermisosArchivo.Intersecar(PermisosArchivo.Unir(permisos, directo), _permisosUsuario);
+
+            return permisos;
         }
 
         /// <summary>Archivos con compartición directa (se usan para el filtro del listado).</summary>

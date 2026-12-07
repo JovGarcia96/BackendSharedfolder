@@ -51,6 +51,18 @@ namespace BackendSharedfolder.Models
         [Column("can_imprimir")]
         public bool CanImprimir { get; set; } = false;
 
+        [Column("can_descargar")]
+        public bool CanDescargar { get; set; } = false;
+
+        [Column("can_mover")]
+        public bool CanMover { get; set; } = false;
+
+        [Column("can_copiar")]
+        public bool CanCopiar { get; set; } = false;
+
+        [Column("can_compartir")]
+        public bool CanCompartir { get; set; } = false;
+
         [Column("activo")]
         public bool Activo { get; set; } = true;
 

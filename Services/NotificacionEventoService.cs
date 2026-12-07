@@ -17,6 +17,14 @@ namespace BackendSharedfolder.Services
         public string? Detalles { get; init; }
         public string? Ip { get; init; }
         public bool IncluirActor { get; init; }
+
+        /// <summary>
+        /// True para avisar a todos los usuarios activos (campana general), no solo a los
+        /// relacionados con el recurso. Es lo que se usa en archivos, carpetas y trámites:
+        /// cualquier alta, cambio, movimiento, copia, impresión, compartición o baja se ve en
+        /// la campana de todos, además de quedar en el historial del actor.
+        /// </summary>
+        public bool DifusionGeneral { get; init; }
     }
 
     /// <summary>Resumen de lo que generó un evento.</summary>
@@ -69,6 +77,16 @@ namespace BackendSharedfolder.Services
                 // para no duplicar filas; aquí solo se generan las notificaciones y entregas.
                 // ── 1. Destinatarios ───────────────────────────────────────────
                 var destinatarios = await ObtenerDestinatariosAsync(evento, ct);
+
+                if (evento.DifusionGeneral)
+                {
+                    var todos = await _context.Usuarios.AsNoTracking()
+                        .Where(u => u.Activo && !u.Bloqueado)
+                        .Select(u => u.IdUsuario)
+                        .ToListAsync(ct);
+                    foreach (var id in todos) destinatarios.Add(id);
+                }
+
                 if (!evento.IncluirActor)
                     destinatarios.Remove(evento.ActorId);
 
@@ -86,7 +104,7 @@ namespace BackendSharedfolder.Services
                     .Where(s => destinatarios.Contains(s.UsuarioId) && s.Activo)
                     .ToListAsync(ct);
 
-                string titulo = Titulo(evento.Accion);
+                string titulo = Titulo(evento.Accion, evento.TipoRecurso);
                 string verbo = Verbo(evento.Accion);
                 string mensaje = $"{actorNombre} {verbo} «{evento.RecursoNombre}» en {NombreModulo(evento.Modulo)}.";
 
@@ -244,14 +262,23 @@ namespace BackendSharedfolder.Services
             IncluirActor = e.IncluirActor
         };
 
-        private static string Titulo(string accion) => accion switch
+        private static string Titulo(string accion, string tipoRecurso) => accion switch
         {
-            "creo" => "Carpeta creada",
+            "creo" => tipoRecurso switch
+            {
+                "usuario" => "Usuario creado",
+                "archivo" => "Archivo subido",
+                "documento_tramite" => "Documento agregado",
+                _ => "Carpeta creada"
+            },
             "subio" => "Archivo subido",
-            "modifico" or "renombro" => "Archivo modificado",
-            "elimino" => "Archivo eliminado",
+            "modifico" or "renombro" => tipoRecurso == "usuario" ? "Usuario actualizado" : "Archivo modificado",
+            "elimino" => tipoRecurso == "usuario" ? "Usuario dado de baja" : "Archivo eliminado",
             "movio" => "Archivo movido",
-            "compartio" => "Carpeta compartida",
+            "copio" => "Archivo copiado",
+            "imprimio" => "Archivo impreso",
+            "compartio" => tipoRecurso == "carpeta" ? "Carpeta compartida" : "Archivo compartido",
+            "revoco" => "Acceso revocado",
             "valido" => "Documento validado",
             _ => "Cambio en la carpeta"
         };
@@ -265,6 +292,9 @@ namespace BackendSharedfolder.Services
             "elimino" => "eliminó",
             "movio" => "movió",
             "compartio" => "compartió",
+            "revoco" => "revocó el acceso a",
+            "copio" => "copió",
+            "imprimio" => "imprimió",
             "valido" => "validó",
             _ => "actualizó"
         };

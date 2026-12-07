@@ -128,6 +128,7 @@ namespace BackendSharedfolder.Services
 
         private readonly string _rutaBase;
         private readonly BlobContainerClient? _contenedor;
+        private readonly BlobServiceClient? _servicioAzure;
         private readonly string _contenedorNombre = "findrive-documentos";
 
         /// <summary>True cuando Azure Blob Storage está configurado y el contenedor es accesible.</summary>
@@ -175,8 +176,12 @@ namespace BackendSharedfolder.Services
 
                 try
                 {
-                    var cliente = new BlobContainerClient(cadenaAzure.Trim(), _contenedorNombre);
+                    // Se conserva el cliente del servicio para poder abrir otros contenedores de la
+                    // misma cuenta (archivos heredados guardados en un contenedor distinto).
+                    var servicio = new BlobServiceClient(cadenaAzure.Trim());
+                    var cliente = servicio.GetBlobContainerClient(_contenedorNombre);
                     cliente.CreateIfNotExists();
+                    _servicioAzure = servicio;
                     _contenedor = cliente;
                 }
                 catch (Exception ex)
@@ -366,7 +371,7 @@ namespace BackendSharedfolder.Services
                 {
                     var contenedor = string.IsNullOrWhiteSpace(archivo.ContenedorAzure)
                         ? _contenedor
-                        : new BlobContainerClient(_contenedor.Uri.ToString(), archivo.ContenedorAzure.Trim());
+                        : ObtenerContenedor(archivo.ContenedorAzure.Trim());
                     var blob = contenedor.GetBlobClient(nombre);
 
                     if (await blob.ExistsAsync(ct))
@@ -410,6 +415,21 @@ namespace BackendSharedfolder.Services
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Devuelve el cliente del contenedor indicado en la misma cuenta de almacenamiento.
+        /// Antes se construía con <c>new BlobContainerClient(_contenedor.Uri.ToString(), ...)</c>,
+        /// que interpreta el primer argumento como cadena de conexión y lanzaba excepción: la
+        /// descarga de esos archivos terminaba como "binario no disponible" (404).
+        /// </summary>
+        private BlobContainerClient ObtenerContenedor(string nombreContenedor)
+        {
+            if (_contenedor is null) throw new InvalidOperationException("Azure Blob Storage no está configurado.");
+            if (string.Equals(nombreContenedor, _contenedorNombre, StringComparison.OrdinalIgnoreCase))
+                return _contenedor;
+
+            return _servicioAzure?.GetBlobContainerClient(nombreContenedor) ?? _contenedor;
         }
 
         /// <summary>Borra el archivo del disco si existe; no falla si ya no está.</summary>

@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 
 namespace BackendSharedfolder
 {
@@ -108,6 +110,19 @@ namespace BackendSharedfolder
                     document.Info.Version = "v1";
                     document.Info.Description = "Portal de servicios financieros y gestión de activos.";
 
+                    // Logo de la barra lateral de ReDoc (estilo Aurum: solo las letras, sin
+                    // recuadro de color). El PNG vive en wwwroot/img y se sirve como archivo
+                    // estático; backgroundColor "transparent" evita que ReDoc pinte una caja.
+                    document.Info.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                    document.Info.Extensions["x-logo"] = new JsonNodeExtension(JsonNode.Parse("""
+                        {
+                          "url": "/img/summa-wordmark-blanco.png",
+                          "altText": "Summa Business Solutions",
+                          "href": "/docs",
+                          "backgroundColor": "transparent"
+                        }
+                        """));
+
                     // Agrupación en la barra lateral de ReDoc (x-tagGroups)
                     // Asegúrate de que los nombres en 'tags' coincidan con los [Tags("...")] de tus controladores
 
@@ -130,6 +145,9 @@ namespace BackendSharedfolder
             // ═══════════════════════════════════════════════════════════════════════════════
             // 4. PIPELINE DE HTTP Y DOCUMENTACIÓN
             // ═══════════════════════════════════════════════════════════════════════════════
+            // Necesario para servir el logo de la documentación desde wwwroot/img.
+            app.UseStaticFiles();
+
             app.MapOpenApi(); // Genera /openapi/v1.json
             app.MapScalarApiReference(); // Disponible en /scalar/v1
 
@@ -203,6 +221,26 @@ namespace BackendSharedfolder
         /* 7. Iconos de flecha en blanco */
         .menu-content svg {
             fill: #ffffff !important;
+        }
+
+        /* 8. Logo sin fondo azul: solo las letras blancas sobre la barra oscura */
+        .menu-content img,
+        .menu-content [class*='logo'] img,
+        a[href='/docs'] img {
+            background: transparent !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+        }
+        .menu-content > a:first-child,
+        .menu-content [class*='logo'] {
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+        .menu-content img {
+            max-height: 56px !important;
+            width: auto !important;
+            margin: 10px 17px 4px 17px;
         }
         .gfkSLd {
 

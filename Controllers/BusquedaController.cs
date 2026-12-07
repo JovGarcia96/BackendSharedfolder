@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendSharedfolder.Data;
 using BackendSharedfolder.ModelsDto;
 using BackendSharedfolder.Security;
@@ -37,6 +38,39 @@ namespace BackendSharedfolder.Controllers
             _acceso = new AccesoRecurso(context);
         }
 
+
+        /// <summary>
+        /// Módulos que el usuario puede usar según los permisos de su token
+        /// (claim "permiso"). El administrador ve todos.
+        /// </summary>
+        private static HashSet<string> ModulosPermitidos(ClaimsPrincipal usuario)
+        {
+            var claves = usuario.FindAll("permiso")
+                .Select(c => c.Value)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var modulos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Agregar(string clave, params string[] valores)
+            {
+                if (!claves.Contains(clave)) return;
+                foreach (var valor in valores) modulos.Add(valor);
+            }
+
+            // "compartidos" y "recientes" son pestañas de Mis Archivos.
+            Agregar("mis-archivos", "mis_archivos", "");
+            Agregar("compartidos", "mis_archivos", "");
+            Agregar("recientes", "mis_archivos", "");
+            Agregar("tramites-notariales", "tramites_notariales");
+            Agregar("banca-primer-piso", "banca_primer_piso");
+            Agregar("banca-segundo-piso", "banca_segundopiso");
+            Agregar("banco", "banco");
+            Agregar("giros-comerciales", "giroscomerciales", "giros_comerciales");
+            Agregar("dominios", "dominios");
+            Agregar("panel-control", "paneldecontrol", "panel_control");
+
+            return modulos;
+        }
+
         [HttpGet]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> Buscar([FromQuery] string? q, [FromQuery] int limite = 20)
@@ -56,6 +90,27 @@ namespace BackendSharedfolder.Controllers
                 var carpetasVisibles = contexto.CarpetasVisibles;
                 var compartidosDirectos = contexto.ArchivosConComparticionDirecta.ToList();
 
+                // Solo se busca dentro de los módulos que el usuario tiene asignados
+                // (y lo que le compartieron, que ya ve en su banca).
+                var modulosPermitidos = ModulosPermitidos(User);
+                var esAdministrador = await PoliticaAdministrador.EsAdministradorAsync(User, _context);
+
+                var compartidas = await _context.Comparticiones
+                    .AsNoTracking()
+                    .Where(c => c.Activo && c.UsuarioDestinoId == usuarioId.Value &&
+                                (c.FechaExpiracion == null || c.FechaExpiracion > DateTime.Now))
+                    .Select(c => new { c.TipoRecurso, c.RecursoCarpetaId, c.RecursoArchivoId })
+                    .ToListAsync();
+
+                var carpetasCompartidas = compartidas
+                    .Where(c => c.TipoRecurso == "carpeta" && c.RecursoCarpetaId != null)
+                    .Select(c => c.RecursoCarpetaId!.Value)
+                    .ToList();
+                var archivosCompartidos = compartidas
+                    .Where(c => c.TipoRecurso == "archivo" && c.RecursoArchivoId != null)
+                    .Select(c => c.RecursoArchivoId!.Value)
+                    .ToList();
+
                 var archivos = await _context.Archivos
                     .AsNoTracking()
                     .Include(a => a.Carpeta)
@@ -64,6 +119,10 @@ namespace BackendSharedfolder.Controllers
                         a.UsuarioPropietarioId == usuarioId.Value ||
                         (a.CarpetaId != null && carpetasVisibles.Contains(a.CarpetaId.Value)) ||
                         compartidosDirectos.Contains(a.Id))
+                    .Where(a => esAdministrador ||
+                        modulosPermitidos.Contains(a.ModuloOrigen) ||
+                        archivosCompartidos.Contains(a.Id) ||
+                        (a.CarpetaId != null && carpetasCompartidas.Contains(a.CarpetaId.Value)))
                     .OrderByDescending(a => a.FechaModificacion)
                     .Take(limite)
                     .Select(a => new
@@ -83,7 +142,11 @@ namespace BackendSharedfolder.Controllers
                 var carpetas = await _context.Carpetas
                     .AsNoTracking()
                     .Where(c => !c.Eliminada && c.Activo && c.Nombre.Contains(termino) &&
-                                (c.UsuarioPropietarioId == usuarioId.Value || carpetasVisibles.Contains(c.Id)))
+                                (c.UsuarioPropietarioId == usuarioId.Value || carpetasVisibles.Contains(c.Id) ||
+                                 carpetasCompartidas.Contains(c.Id)))
+                    .Where(c => esAdministrador ||
+                        modulosPermitidos.Contains(c.ModuloOrigen) ||
+                        carpetasCompartidas.Contains(c.Id))
                     .OrderBy(c => c.Nombre)
                     .Take(limite)
                     .Select(c => new { id = c.Id, nombre = c.Nombre, carpetaPadreId = c.CarpetaPadreId, moduloOrigen = c.ModuloOrigen })

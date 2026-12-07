@@ -243,6 +243,39 @@ namespace BackendSharedfolder
             max-height: none !important;
             margin: 12px 17px 6px 17px;
         }
+
+        /* 9. Pie de Redocly: mismo azul que la barra, texto e icono en blanco */
+        .menu-content div:has(a[href*='redocly.com']),
+        .menu-content div:has(> a[href*='redocly.com']) {
+            background-color: #001529 !important;
+        }
+        .menu-content a[href*='redocly.com'],
+        .menu-content a[href*='redocly.com']:hover,
+        .menu-content a[href*='redocly.com']:visited {
+            background-color: #001529 !important;
+            color: #ffffff !important;
+        }
+        .menu-content a[href*='redocly.com'] span,
+        .menu-content a[href*='redocly.com'] div {
+            color: #ffffff !important;
+            background-color: transparent !important;
+        }
+        .menu-content a[href*='redocly.com'] img {
+            filter: brightness(0) invert(1) !important;
+            content: url('/img/redocly-logo-blanco.svg') !important;
+            width: 16px !important;
+            height: 16px !important;
+            max-width: 16px !important;
+            max-height: 16px !important;
+            margin: 0 4px 0 0 !important;
+            display: inline-block !important;
+            vertical-align: middle !important;
+        }
+        .menu-content a[href*='redocly.com'] svg,
+        .menu-content a[href*='redocly.com'] svg path {
+            fill: #ffffff !important;
+            color: #ffffff !important;
+        }
         .gfkSLd {
 
         margin: 3px 17px !important;

@@ -116,7 +116,7 @@ namespace BackendSharedfolder
                     document.Info.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                     document.Info.Extensions["x-logo"] = new JsonNodeExtension(JsonNode.Parse("""
                         {
-                          "url": "/img/summa-wordmark-blanco.png",
+                          "url": "/img/summa-logo-blanco.png",
                           "altText": "Summa Business Solutions",
                           "href": "/docs",
                           "backgroundColor": "transparent"
@@ -238,9 +238,10 @@ namespace BackendSharedfolder
             background-color: transparent !important;
         }
         .menu-content img {
-            max-height: 56px !important;
-            width: auto !important;
-            margin: 10px 17px 4px 17px;
+            width: 132px !important;
+            height: auto !important;
+            max-height: none !important;
+            margin: 12px 17px 6px 17px;
         }
         .gfkSLd {
 

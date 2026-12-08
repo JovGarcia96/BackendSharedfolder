@@ -2905,8 +2905,11 @@ WHERE vigencia_dias IS NULL AND LOWER(nombre) LIKE '%ine%';
 UPDATE dbo.documentos_requeridos_catalogo SET vigencia_dias = 90
 WHERE vigencia_dias IS NULL AND (LOWER(nombre) LIKE '%constancia%' OR LOWER(nombre) LIKE '%situación fiscal%');
 
-UPDATE dbo.documentos_requeridos_catalogo SET vigencia_dias = 30
+UPDATE dbo.documentos_requeridos_catalogo SET vigencia_dias = 90
 WHERE vigencia_dias IS NULL AND (LOWER(nombre) LIKE '%comprobante%' OR LOWER(nombre) LIKE '%domicilio%');
+
+UPDATE dbo.documentos_requeridos_catalogo SET vigencia_dias = 1095
+WHERE vigencia_dias IS NULL AND LOWER(nombre) LIKE '%certificado fiel%';
 GO
 
 PRINT '--- 2.5 Documentos de trámite con análisis y vencimiento ---';
@@ -3174,6 +3177,22 @@ FROM @requisitos r
 WHERE NOT EXISTS (
     SELECT 1 FROM dbo.documentos_requeridos_catalogo d
     WHERE d.nombre = r.nombre AND d.tipo_persona = r.tipo);
+
+/* Si el requisito ya existía con otra vigencia u orden, se alinea con el checklist. */
+UPDATE d
+SET d.orden = r.orden,
+    d.vigencia_dias = r.vig,
+    d.tipo_campo = r.campo,
+    d.placeholder = r.ph,
+    d.activo = 1
+FROM dbo.documentos_requeridos_catalogo d
+JOIN @requisitos r ON r.nombre = d.nombre AND r.tipo = d.tipo_persona;
+
+/* Requisitos que ya no forman parte del checklist. */
+UPDATE dbo.documentos_requeridos_catalogo
+SET activo = 0
+WHERE nombre NOT IN (SELECT nombre FROM @requisitos)
+  AND tipo_persona IN ('moral', 'fisica');
 
 PRINT 'Catálogo de requisitos listo.';
 GO

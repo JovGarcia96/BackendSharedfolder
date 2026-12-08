@@ -259,4 +259,23 @@ namespace BackendSharedfolder.ModelsDto
     {
         public List<string>? Modulos { get; set; }
     }
+
+    /// <summary>
+    /// Foto de perfil que envía el propio usuario (multipart/form-data, campo "Foto").
+    /// Solo se aceptan imágenes PNG o JPEG de hasta 2 MB.
+    /// </summary>
+    public class AvatarSubirDto
+    {
+        public IFormFile? Foto { get; set; }
+    }
+
+    /// <summary>
+    /// Respuesta del alta o borrado de la foto de perfil. <see cref="Avatar"/> es la ruta
+    /// relativa que el cliente concatena con la dirección de la API (/api/Usuarios/avatar/...).
+    /// </summary>
+    public class AvatarRespuestaDto
+    {
+        public string? Avatar { get; set; }
+        public string Mensaje { get; set; } = string.Empty;
+    }
 }

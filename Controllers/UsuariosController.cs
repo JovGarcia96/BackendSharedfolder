@@ -35,14 +35,17 @@ namespace BackendSharedfolder.Controllers
         private readonly PasswordHasher _hasher;
         private readonly ILogger<UsuariosController> _logger;
         private readonly Services.NotificacionEventoService _eventos;
+        private readonly FileStorageService _almacenamiento;
 
         public UsuariosController(ApplicationDbContext context, PasswordHasher hasher,
-            ILogger<UsuariosController> logger, Services.NotificacionEventoService eventos)
+            ILogger<UsuariosController> logger, Services.NotificacionEventoService eventos,
+            IConfiguration configuration, IWebHostEnvironment environment)
         {
             _context = context;
             _hasher = hasher;
             _logger = logger;
             _eventos = eventos;
+            _almacenamiento = new FileStorageService(configuration, environment);
         }
 
         private string? IpCliente => HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -239,6 +242,156 @@ namespace BackendSharedfolder.Controllers
                 _logger.LogError(ex, "Error al obtener el usuario {Id}.", id);
                 return StatusCode(StatusCodes.Status500InternalServerError, new MensajeDto("Error interno al consultar el usuario."));
             }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // POST: api/Usuarios/avatar (multipart/form-data, campo "Foto")
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Tamaño máximo de la foto de perfil: 2 MB.</summary>
+        private const long MaxAvatarBytes = 2 * 1024 * 1024;
+
+        private static readonly HashSet<string> ExtensionesAvatar = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg"
+        };
+
+        /// <summary>
+        /// Cambia la foto de perfil del usuario autenticado. No requiere rol de administrador:
+        /// cada quien cambia la suya. El binario se guarda en el mismo almacenamiento que los
+        /// documentos (Azure Blob Storage o disco local) con nombre GUID y se expone solo a
+        /// través de <see cref="GetAvatar"/>, nunca con una URL directa al contenedor.
+        /// </summary>
+        [HttpPost("avatar")]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType(typeof(AvatarRespuestaDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> SubirAvatar([FromForm] AvatarSubirDto dto, CancellationToken ct)
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null) return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            var foto = dto.Foto;
+            if (foto is null || foto.Length == 0)
+                return BadRequest(new MensajeDto("Selecciona una imagen para tu foto de perfil."));
+
+            if (foto.Length > MaxAvatarBytes)
+                return BadRequest(new MensajeDto("La foto supera el tamaño máximo permitido (2 MB)."));
+
+            var extension = Path.GetExtension(FileStorageService.SanearNombre(foto.FileName));
+            if (!ExtensionesAvatar.Contains(extension ?? string.Empty))
+                return BadRequest(new MensajeDto("Formato no válido. Solo se aceptan imágenes PNG o JPG."));
+
+            try
+            {
+                var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+                if (usuario is null) return Unauthorized(new MensajeDto("La cuenta ya no existe."));
+
+                var resultado = await _almacenamiento.GuardarAsync(foto, ct);
+                if (!resultado.Exitoso || resultado.Datos is null)
+                    return StatusCode(resultado.CodigoHttp, new MensajeDto(resultado.Error ?? "No fue posible guardar la imagen."));
+
+                // La foto anterior se borra del almacenamiento para no acumular blobs huérfanos.
+                var anterior = NombreArchivoAvatar(usuario.Avatar);
+
+                usuario.Avatar = $"/api/Usuarios/avatar/{resultado.Datos.NombreEnDisco}";
+                usuario.FechaModificacion = DateTime.Now;
+
+                _context.ActividadLog.Add(new ActividadLog
+                {
+                    UsuarioId = usuario.IdUsuario,
+                    Accion = "modifico",
+                    TipoRecurso = "usuario",
+                    RecursoId = usuario.IdUsuario,
+                    RecursoNombre = usuario.NombreCompleto,
+                    Modulo = "perfil",
+                    Detalles = "Foto de perfil actualizada",
+                    IpAddress = IpCliente,
+                    FechaCreacion = DateTime.Now
+                });
+
+                await _context.SaveChangesAsync();
+
+                if (anterior is not null && anterior != resultado.Datos.NombreEnDisco)
+                    _almacenamiento.EliminarSiExiste(anterior);
+
+                return Ok(new AvatarRespuestaDto
+                {
+                    Avatar = usuario.Avatar,
+                    Mensaje = "Foto de perfil actualizada."
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al guardar la foto de perfil del usuario {Id}.", usuarioId);
+                return StatusCode(StatusCodes.Status500InternalServerError, new MensajeDto("Error interno al guardar la foto de perfil."));
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // DELETE: api/Usuarios/avatar
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Quita la foto de perfil del usuario autenticado y vuelve a las iniciales.</summary>
+        [HttpDelete("avatar")]
+        [ProducesResponseType(typeof(AvatarRespuestaDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> QuitarAvatar()
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null) return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            try
+            {
+                var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+                if (usuario is null) return Unauthorized(new MensajeDto("La cuenta ya no existe."));
+
+                var anterior = NombreArchivoAvatar(usuario.Avatar);
+                usuario.Avatar = null;
+                usuario.FechaModificacion = DateTime.Now;
+                await _context.SaveChangesAsync();
+
+                if (anterior is not null) _almacenamiento.EliminarSiExiste(anterior);
+
+                return Ok(new AvatarRespuestaDto { Avatar = null, Mensaje = "Foto de perfil eliminada." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al quitar la foto de perfil del usuario {Id}.", usuarioId);
+                return StatusCode(StatusCodes.Status500InternalServerError, new MensajeDto("Error interno al quitar la foto de perfil."));
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // GET: api/Usuarios/avatar/{nombre}
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Entrega el binario de una foto de perfil. Es anónimo a propósito: la etiqueta
+        /// &lt;img&gt; del navegador no puede enviar el token. El nombre es un GUID de 32
+        /// caracteres generado por el servidor, así que no se puede adivinar ni listar.
+        /// </summary>
+        [HttpGet("avatar/{nombre}")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAvatar(string nombre, CancellationToken ct)
+        {
+            var flujo = await _almacenamiento.AbrirPorNombreAsync(nombre, ct);
+            if (flujo is null) return NotFound();
+
+            var extension = Path.GetExtension(nombre);
+            Response.Headers.CacheControl = "public,max-age=86400";
+            return File(flujo, FileStorageService.TipoMimePorExtension(extension));
+        }
+
+        /// <summary>Extrae el nombre GUID del almacenamiento a partir del campo avatar.</summary>
+        private static string? NombreArchivoAvatar(string? avatar)
+        {
+            if (string.IsNullOrWhiteSpace(avatar)) return null;
+            var coincidencia = System.Text.RegularExpressions.Regex.Match(
+                avatar, @"[a-f0-9]{32}\.[a-z0-9]{1,9}");
+            return coincidencia.Success ? coincidencia.Value : null;
         }
 
         // ═══════════════════════════════════════════════════════════════════════════════

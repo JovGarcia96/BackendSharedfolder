@@ -418,6 +418,48 @@ namespace BackendSharedfolder.Services
         }
 
         /// <summary>
+        /// Abre un archivo por su nombre en disco (GUID + extensión), sin pasar por la tabla de
+        /// archivos. Se usa para recursos del sistema como la foto de perfil, que no viven en una
+        /// carpeta del usuario pero sí en el mismo almacenamiento (Azure o disco local).
+        /// Devuelve null si el nombre no es válido o el binario no existe.
+        /// </summary>
+        public async Task<Stream?> AbrirPorNombreAsync(string? nombreEnDisco, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(nombreEnDisco)) return null;
+
+            // Solo se aceptan nombres generados por el servidor: 32 hex + extensión simple.
+            if (!Regex.IsMatch(nombreEnDisco, @"^[a-f0-9]{32}\.[a-z0-9]{1,9}$"))
+                return null;
+
+            if (_contenedor is not null)
+            {
+                try
+                {
+                    var blob = _contenedor.GetBlobClient(nombreEnDisco);
+                    if (await blob.ExistsAsync(ct))
+                        return await blob.OpenReadAsync(cancellationToken: ct);
+                }
+                catch (Exception)
+                {
+                    // Si Azure no responde se intenta el disco local.
+                }
+            }
+
+            try
+            {
+                var ruta = ObtenerRutaFisica(nombreEnDisco);
+                if (File.Exists(ruta))
+                    return new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // Nombre no válido para el almacenamiento local.
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Devuelve el cliente del contenedor indicado en la misma cuenta de almacenamiento.
         /// Antes se construía con <c>new BlobContainerClient(_contenedor.Uri.ToString(), ...)</c>,
         /// que interpreta el primer argumento como cadena de conexión y lanzaba excepción: la

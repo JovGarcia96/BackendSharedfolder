@@ -455,6 +455,7 @@ namespace BackendSharedfolder.Controllers
                     CorreoElectronico = correo,
                     NombreUsuario = nombreUsuario,
                     ContrasenaHash = _hasher.Hash(contrasenaTemporal),
+                    ClaveCifrada = ClaveVisible.Cifrar(contrasenaTemporal),
                     RolId = rol.Id,
                     NivelAccesoId = nivel.Id_Nivel,
                     Telefono = dto.Telefono,
@@ -833,6 +834,7 @@ namespace BackendSharedfolder.Controllers
                 string hashNueva = _hasher.Hash(contrasenaTemporal);
 
                 usuario.ContrasenaHash = hashNueva;
+                usuario.ClaveCifrada = ClaveVisible.Cifrar(contrasenaTemporal);
                 usuario.FechaUltimoCambioPassword = DateTime.Now;
                 usuario.FechaModificacion = DateTime.Now;
                 if (desbloquear)
@@ -869,6 +871,104 @@ namespace BackendSharedfolder.Controllers
                 _logger.LogError(ex, "Error al reiniciar la contraseña del usuario {Id}.", id);
                 return StatusCode(StatusCodes.Status500InternalServerError, new MensajeDto("Error interno al reiniciar la contraseña."));
             }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // PUT: api/Usuarios/5/contrasena
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Cambia la contraseña del usuario por una definida por el administrador.
+        /// Revoca los tokens vigentes y deja constancia en el historial.
+        /// </summary>
+        [HttpPut("{id:int}/contrasena")]
+        public async Task<IActionResult> CambiarContrasena(int id, [FromBody] CambiarContrasenaDto dto)
+        {
+            if (!await PoliticaAdministrador.EsAdministradorAsync(User, _context))
+                return PoliticaAdministrador.Prohibido("Se requiere un rol de administrador para cambiar contraseñas.");
+
+            var nueva = (dto?.Contrasena ?? string.Empty).Trim();
+            if (!EsContrasenaSegura(nueva))
+                return BadRequest(new MensajeDto(
+                    "La contraseña debe tener al menos 10 caracteres e incluir mayúscula, minúscula, número y símbolo."));
+
+            try
+            {
+                var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == id);
+                if (usuario is null)
+                    return NotFound(new MensajeDto($"No se encontró el usuario con ID {id}."));
+
+                string hashAnterior = usuario.ContrasenaHash;
+                string hashNueva = _hasher.Hash(nueva);
+
+                usuario.ContrasenaHash = hashNueva;
+                usuario.ClaveCifrada = ClaveVisible.Cifrar(nueva);
+                usuario.FechaUltimoCambioPassword = DateTime.Now;
+                usuario.FechaModificacion = DateTime.Now;
+                usuario.Bloqueado = false;
+                usuario.BloqueadoManual = false;
+
+                _context.HistorialCambiosPassword.Add(new HistorialCambioPassword
+                {
+                    UsuarioId = usuario.IdUsuario,
+                    PasswordHashAnterior = hashAnterior,
+                    PasswordHashNueva = hashNueva,
+                    IpAddress = IpCliente,
+                    FechaCambio = DateTime.Now
+                });
+
+                await RevocarAccesoAsync(usuario.IdUsuario);
+                await _context.SaveChangesAsync();
+
+                return Ok(new
+                {
+                    idUsuario = usuario.IdUsuario,
+                    nombreUsuario = usuario.NombreUsuario,
+                    mensaje = "Contraseña actualizada. Las sesiones abiertas con la anterior se cerraron."
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al cambiar la contraseña del usuario {Id}.", id);
+                return StatusCode(StatusCodes.Status500InternalServerError, new MensajeDto("Error interno al cambiar la contraseña."));
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // GET: api/Usuarios/5/contrasena
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Devuelve la última contraseña asignada (descifrada) para que el administrador
+        /// pueda entregarla. Solo disponible para administradores y para cuentas que
+        /// tengan guardada la copia cifrada.
+        /// </summary>
+        [HttpGet("{id:int}/contrasena")]
+        public async Task<IActionResult> ObtenerContrasena(int id)
+        {
+            if (!await PoliticaAdministrador.EsAdministradorAsync(User, _context))
+                return PoliticaAdministrador.Prohibido("Se requiere un rol de administrador para consultar contraseñas.");
+
+            var usuario = await _context.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.IdUsuario == id);
+            if (usuario is null)
+                return NotFound(new MensajeDto($"No se encontró el usuario con ID {id}."));
+
+            var clave = ClaveVisible.Descifrar(usuario.ClaveCifrada);
+            if (string.IsNullOrEmpty(clave))
+                return Ok(new
+                {
+                    idUsuario = usuario.IdUsuario,
+                    nombreUsuario = usuario.NombreUsuario,
+                    contrasena = (string?)null,
+                    mensaje = "Este usuario no tiene una contraseña registrada desde el panel. Usa “Reiniciar contraseña”."
+                });
+
+            return Ok(new
+            {
+                idUsuario = usuario.IdUsuario,
+                nombreUsuario = usuario.NombreUsuario,
+                contrasena = clave
+            });
         }
 
         // ═══════════════════════════════════════════════════════════════════════════════

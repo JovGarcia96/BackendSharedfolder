@@ -26,6 +26,15 @@ namespace BackendSharedfolder.Models
         [Column("contrasena_hash")]
         public required string ContrasenaHash { get; set; }
 
+        /// <summary>
+        /// Copia cifrada (AES) de la última contraseña asignada, solo para que un
+        /// administrador pueda consultarla con su permiso desde el panel. No se usa
+        /// para autenticar: el login siempre valida contra <see cref="ContrasenaHash"/>.
+        /// </summary>
+        [MaxLength(400)]
+        [Column("clave_cifrada")]
+        public string? ClaveCifrada { get; set; }
+
         [Required]
         [Column("rol_id")]
         public int RolId { get; set; }

@@ -73,6 +73,12 @@ namespace BackendSharedfolder.ModelsDto
     public class LogoutRequestDto
     {
         public string? RefreshToken { get; set; }
+
+        /// <summary>
+        /// "inactividad" cuando el cierre lo provoca el control de inactividad del
+        /// cliente; cualquier otro valor (o nulo) se registra como "manual".
+        /// </summary>
+        public string? Motivo { get; set; }
     }
 
     public class MensajeDto

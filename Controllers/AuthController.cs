@@ -3,6 +3,7 @@ using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using BackendSharedfolder.Security;
+using BackendSharedfolder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -131,14 +132,15 @@ namespace BackendSharedfolder.Controllers
             var permisos = await ObtenerPermisosModuloAsync(usuario);
             var permisosRecurso = await ObtenerPermisosRecursoAsync(usuario.IdUsuario);
 
-            var token = _jwt.GenerateToken(usuario, permisos);
             var refresh = _jwt.GenerateRefreshToken();
             var expira = DateTime.Now.AddMinutes(_jwt.MinutosExpiracion);
+            var (dispositivo, navegador, sistema) = DispositivoService.Describir(AgenteCliente);
+            var ubicacion = await UbicacionService.ResolverAsync(IpCliente);
 
             var filaToken = new Token
             {
                 UsuarioId = usuario.IdUsuario,
-                JwtToken = token,
+                JwtToken = "pendiente",
                 RefreshToken = refresh,
                 FechaEmision = DateTime.Now,
                 FechaExpiracion = _jwt.ExpiracionRefreshToken,
@@ -150,7 +152,7 @@ namespace BackendSharedfolder.Controllers
             _context.Tokens.Add(filaToken);
             await _context.SaveChangesAsync();
 
-            _context.SesionesActivas.Add(new SesionActiva
+            var sesion = new SesionActiva
             {
                 UsuarioId = usuario.IdUsuario,
                 TokenId = filaToken.Id_Token,
@@ -158,8 +160,20 @@ namespace BackendSharedfolder.Controllers
                 UserAgent = AgenteCliente,
                 FechaInicio = DateTime.Now,
                 FechaExpiracion = expira,
-                Activa = true
-            });
+                Activa = true,
+                UltimaActividad = DateTime.Now,
+                Ubicacion = ubicacion,
+                Dispositivo = dispositivo,
+                Navegador = navegador,
+                SistemaOperativo = sistema
+            };
+
+            _context.SesionesActivas.Add(sesion);
+            await _context.SaveChangesAsync();
+
+            // El JWT se firma al final para incluir el id de la sesión (claim "sid").
+            var token = _jwt.GenerateToken(usuario, permisos, sesion.Id);
+            filaToken.JwtToken = token;
 
             await RegistrarIntentoAsync(usuario.IdUsuario, identificador, true, null);
             await _context.SaveChangesAsync();
@@ -191,21 +205,44 @@ namespace BackendSharedfolder.Controllers
             if (usuario is null || !usuario.Activo || usuario.Bloqueado)
                 return Unauthorized(new MensajeDto("La cuenta ya no está habilitada."));
 
+            // Si la sesión ligada al token se cerró o rebasó el límite de inactividad,
+            // no se renueva: el usuario debe autenticarse de nuevo.
+            var sesionAnterior = await _context.SesionesActivas
+                .FirstOrDefaultAsync(s => s.TokenId == fila.Id_Token);
+            if (sesionAnterior is not null && sesionAnterior.Activa &&
+                sesionAnterior.UltimaActividad.HasValue &&
+                (DateTime.Now - sesionAnterior.UltimaActividad.Value).TotalMinutes >= SesionInactividadMiddleware.MinutosDesde(_configuration))
+            {
+                sesionAnterior.Activa = false;
+                sesionAnterior.FechaCierre = DateTime.Now;
+                sesionAnterior.MotivoCierre = "inactividad";
+                fila.Activo = false;
+                await _context.SaveChangesAsync();
+                return Unauthorized(new MensajeDto("La sesión se cerró por inactividad. Vuelve a iniciar sesión."));
+            }
+
             // Rotación: el token usado deja de ser válido.
             fila.Activo = false;
+            if (sesionAnterior is not null && sesionAnterior.Activa)
+            {
+                sesionAnterior.Activa = false;
+                sesionAnterior.FechaCierre = DateTime.Now;
+                sesionAnterior.MotivoCierre = "renovacion";
+            }
             await _context.SaveChangesAsync();
 
             var permisos = await ObtenerPermisosModuloAsync(usuario);
             var permisosRecurso = await ObtenerPermisosRecursoAsync(usuario.IdUsuario);
 
-            var nuevoToken = _jwt.GenerateToken(usuario, permisos);
             var nuevoRefresh = _jwt.GenerateRefreshToken();
             var expira = DateTime.Now.AddMinutes(_jwt.MinutosExpiracion);
+            var (dispositivo, navegador, sistema) = DispositivoService.Describir(AgenteCliente);
+            var ubicacion = await UbicacionService.ResolverAsync(IpCliente);
 
             var nuevaFila = new Token
             {
                 UsuarioId = usuario.IdUsuario,
-                JwtToken = nuevoToken,
+                JwtToken = "pendiente",
                 RefreshToken = nuevoRefresh,
                 FechaEmision = DateTime.Now,
                 FechaExpiracion = _jwt.ExpiracionRefreshToken,
@@ -216,7 +253,7 @@ namespace BackendSharedfolder.Controllers
             _context.Tokens.Add(nuevaFila);
             await _context.SaveChangesAsync();
 
-            _context.SesionesActivas.Add(new SesionActiva
+            var nuevaSesion = new SesionActiva
             {
                 UsuarioId = usuario.IdUsuario,
                 TokenId = nuevaFila.Id_Token,
@@ -224,8 +261,18 @@ namespace BackendSharedfolder.Controllers
                 UserAgent = AgenteCliente,
                 FechaInicio = DateTime.Now,
                 FechaExpiracion = expira,
-                Activa = true
-            });
+                Activa = true,
+                UltimaActividad = DateTime.Now,
+                Ubicacion = ubicacion,
+                Dispositivo = dispositivo,
+                Navegador = navegador,
+                SistemaOperativo = sistema
+            };
+            _context.SesionesActivas.Add(nuevaSesion);
+            await _context.SaveChangesAsync();
+
+            var nuevoToken = _jwt.GenerateToken(usuario, permisos, nuevaSesion.Id);
+            nuevaFila.JwtToken = nuevoToken;
             await _context.SaveChangesAsync();
 
             return Ok(ConstruirRespuesta(usuario, nuevoToken, nuevoRefresh, expira, permisos, permisosRecurso, RequiereCambioPassword(usuario)));
@@ -249,6 +296,10 @@ namespace BackendSharedfolder.Controllers
             if (!string.IsNullOrWhiteSpace(dto?.RefreshToken))
                 tokens = tokens.Where(t => t.RefreshToken == dto.RefreshToken).ToList();
 
+            string motivo = string.Equals(dto?.Motivo, "inactividad", StringComparison.OrdinalIgnoreCase)
+                ? "inactividad"
+                : "manual";
+
             foreach (var t in tokens)
             {
                 t.Activo = false;
@@ -257,7 +308,12 @@ namespace BackendSharedfolder.Controllers
                     .ToListAsync();
                 foreach (var s in sesiones)
                 {
-                    s.Activa = false;
+                    if (s.Activa)
+                    {
+                        s.Activa = false;
+                        s.FechaCierre = DateTime.Now;
+                        s.MotivoCierre = motivo;
+                    }
                     s.FechaExpiracion = DateTime.Now;
                 }
             }

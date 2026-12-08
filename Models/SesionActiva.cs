@@ -34,6 +34,39 @@ namespace BackendSharedfolder.Models
         [Column("activa")]
         public bool Activa { get; set; } = true;
 
+        /// <summary>Última petición autenticada del usuario en esta sesión (para el corte por inactividad).</summary>
+        [Column("ultima_actividad")]
+        public DateTime? UltimaActividad { get; set; }
+
+        /// <summary>Momento en que la sesión se cerró (logout, inactividad o cierre por administrador).</summary>
+        [Column("fecha_cierre")]
+        public DateTime? FechaCierre { get; set; }
+
+        /// <summary>Motivo del cierre: "manual", "inactividad" o "administrador".</summary>
+        [MaxLength(50)]
+        [Column("motivo_cierre")]
+        public string? MotivoCierre { get; set; }
+
+        /// <summary>Ubicación aproximada resuelta por IP (ciudad, región, país).</summary>
+        [MaxLength(150)]
+        [Column("ubicacion")]
+        public string? Ubicacion { get; set; }
+
+        /// <summary>Dispositivo detectado: "Escritorio", "Móvil" o "Tablet".</summary>
+        [MaxLength(50)]
+        [Column("dispositivo")]
+        public string? Dispositivo { get; set; }
+
+        /// <summary>Navegador detectado a partir del User-Agent.</summary>
+        [MaxLength(80)]
+        [Column("navegador")]
+        public string? Navegador { get; set; }
+
+        /// <summary>Sistema operativo detectado a partir del User-Agent.</summary>
+        [MaxLength(80)]
+        [Column("sistema_operativo")]
+        public string? SistemaOperativo { get; set; }
+
         // Navegación
         [ForeignKey("UsuarioId")]
         public Usuario? Usuario { get; set; }

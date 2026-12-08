@@ -1194,12 +1194,46 @@ CREATE TABLE [dbo].[sesiones_activas](
 	[fecha_inicio] [datetime] NOT NULL,
 	[fecha_expiracion] [datetime] NULL,
 	[activa] [bit] NOT NULL,
+	[ultima_actividad] [datetime] NULL,
+	[fecha_cierre] [datetime] NULL,
+	[motivo_cierre] [varchar](50) NULL,
+	[ubicacion] [varchar](150) NULL,
+	[dispositivo] [varchar](50) NULL,
+	[navegador] [varchar](80) NULL,
+	[sistema_operativo] [varchar](80) NULL,
 PRIMARY KEY CLUSTERED 
 (
 	[id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 END
+GO
+
+-- Columnas del monitoreo de sesiones (08/12/2026): se agregan también cuando la
+-- tabla ya existía antes de esta versión.
+IF COL_LENGTH('dbo.sesiones_activas', 'ultima_actividad') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [ultima_actividad] [datetime] NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'fecha_cierre') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [fecha_cierre] [datetime] NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'motivo_cierre') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [motivo_cierre] [varchar](50) NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'ubicacion') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [ubicacion] [varchar](150) NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'dispositivo') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [dispositivo] [varchar](50) NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'navegador') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [navegador] [varchar](80) NULL;
+GO
+IF COL_LENGTH('dbo.sesiones_activas', 'sistema_operativo') IS NULL
+    ALTER TABLE [dbo].[sesiones_activas] ADD [sistema_operativo] [varchar](80) NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_sesiones_activas_monitoreo' AND object_id = OBJECT_ID('dbo.sesiones_activas'))
+    CREATE INDEX [IX_sesiones_activas_monitoreo] ON [dbo].[sesiones_activas] ([activa], [fecha_inicio] DESC);
 GO
 /****** Object:  Table [dbo].[suscripciones_push]    Script Date: 03/12/2026 04:14:06 p. m. ******/
 SET ANSI_NULLS ON

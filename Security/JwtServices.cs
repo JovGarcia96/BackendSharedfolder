@@ -46,7 +46,7 @@ namespace BackendSharedfolder.Security
         /// <summary>
         /// Token completo para un usuario autenticado, con su contexto de autorización.
         /// </summary>
-        public string GenerateToken(Usuario usuario, IEnumerable<string> permisos)
+        public string GenerateToken(Usuario usuario, IEnumerable<string> permisos, int? sesionId = null)
         {
             var claims = new List<Claim>
             {
@@ -61,6 +61,11 @@ namespace BackendSharedfolder.Security
 
             foreach (var permiso in permisos.Distinct(StringComparer.OrdinalIgnoreCase))
                 claims.Add(new Claim("permiso", permiso));
+
+            // Identificador de la sesión: permite cortar el acceso por inactividad y
+            // saber exactamente qué sesión se cierra al salir.
+            if (sesionId.HasValue)
+                claims.Add(new Claim("sid", sesionId.Value.ToString()));
 
             return CrearToken(claims, DateTime.Now.AddMinutes(MinutosExpiracion));
         }

@@ -1,5 +1,6 @@
 using BackendSharedfolder.Data;
 using BackendSharedfolder.Security;
+using BackendSharedfolder.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -294,6 +295,8 @@ namespace BackendSharedfolder
             app.UseCors("AllowOrigin");
             app.UseAuthentication();
             app.UseAuthorization();
+            // Corta el acceso de las sesiones con más de 10 minutos sin actividad.
+            app.UseMiddleware<SesionInactividadMiddleware>();
 
             if (app.Environment.IsDevelopment())
             {

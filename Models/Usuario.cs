@@ -47,6 +47,13 @@ namespace BackendSharedfolder.Models
         [Column("bloqueado")]
         public bool Bloqueado { get; set; } = false;
 
+        /// <summary>
+        /// true cuando un administrador bloqueó la cuenta a propósito (no por intentos
+        /// fallidos). Permite mostrar el aviso de "contacta a soporte" en el login.
+        /// </summary>
+        [Column("bloqueado_manual")]
+        public bool BloqueadoManual { get; set; } = false;
+
         [Column("ultimo_acceso")]
         public DateTime? UltimoAcceso { get; set; }
 

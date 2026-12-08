@@ -79,6 +79,18 @@ namespace BackendSharedfolder.Controllers
                 return Unauthorized(new MensajeDto("La cuenta está desactivada. Contacte al administrador."));
             }
 
+            // Bloqueo hecho por un administrador: no hay desbloqueo automático y el
+            // login responde con un código propio para mostrar el modal de aviso.
+            if (usuario.Bloqueado && usuario.BloqueadoManual)
+            {
+                await RegistrarIntentoAsync(usuario.IdUsuario, identificador, false, "Cuenta bloqueada por administrador");
+                return Unauthorized(new
+                {
+                    mensaje = "El usuario ha sido bloqueado. Contacta a soporte técnico o al responsable de tu área.",
+                    codigo = "usuario_bloqueado"
+                });
+            }
+
             if (usuario.Bloqueado)
             {
                 // Se desbloquea automáticamente cuando la ventana de bloqueo ya expiró.

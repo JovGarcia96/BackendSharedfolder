@@ -105,6 +105,7 @@ namespace BackendSharedfolder.Controllers
                     UltimaActividad = s.UltimaActividad,
                     FechaCierre = s.FechaCierre,
                     Activa = s.Activa,
+                    Bloqueado = s.Usuario != null && s.Usuario.Bloqueado,
                     MotivoCierre = s.MotivoCierre,
                     Ip = s.IpAddress,
                     Ubicacion = s.Ubicacion,

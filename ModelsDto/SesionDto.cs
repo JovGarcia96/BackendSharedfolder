@@ -14,6 +14,9 @@ namespace BackendSharedfolder.ModelsDto
         public DateTime? FechaCierre { get; set; }
         public double DuracionMinutos { get; set; }
         public bool Activa { get; set; }
+
+        /// <summary>true si la cuenta está bloqueada por un administrador.</summary>
+        public bool Bloqueado { get; set; }
         public string? MotivoCierre { get; set; }
         public string? Ip { get; set; }
         public string? Ubicacion { get; set; }

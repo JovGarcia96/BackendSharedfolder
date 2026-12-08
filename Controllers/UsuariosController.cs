@@ -748,6 +748,7 @@ namespace BackendSharedfolder.Controllers
                     return BadRequest(new MensajeDto("El usuario ya se encuentra bloqueado."));
 
                 usuario.Bloqueado = true;
+                usuario.BloqueadoManual = true;
                 usuario.FechaModificacion = DateTime.Now;
 
                 var (tokens, sesiones) = await RevocarAccesoAsync(usuario.IdUsuario);
@@ -791,6 +792,7 @@ namespace BackendSharedfolder.Controllers
                     return BadRequest(new MensajeDto("El usuario no se encuentra bloqueado."));
 
                 usuario.Bloqueado = false;
+                usuario.BloqueadoManual = false;
                 usuario.FechaModificacion = DateTime.Now;
 
                 await _context.SaveChangesAsync();
@@ -833,7 +835,11 @@ namespace BackendSharedfolder.Controllers
                 usuario.ContrasenaHash = hashNueva;
                 usuario.FechaUltimoCambioPassword = DateTime.Now;
                 usuario.FechaModificacion = DateTime.Now;
-                if (desbloquear) usuario.Bloqueado = false;
+                if (desbloquear)
+                {
+                    usuario.Bloqueado = false;
+                    usuario.BloqueadoManual = false;
+                }
 
                 _context.HistorialCambiosPassword.Add(new HistorialCambioPassword
                 {

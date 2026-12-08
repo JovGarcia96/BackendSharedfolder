@@ -384,6 +384,7 @@ CREATE TABLE [dbo].[usuarios](
 	[avatar] [varchar](max) NULL,
 	[activo] [bit] NOT NULL,
 	[bloqueado] [bit] NOT NULL,
+	[bloqueado_manual] [bit] NOT NULL CONSTRAINT [DF_usuarios_bloqueado_manual] DEFAULT ((0)),
 	[ultimo_acceso] [datetime] NULL,
 	[fecha_ultimo_cambio_password] [datetime] NULL,
 	[fecha_creacion] [datetime] NOT NULL,

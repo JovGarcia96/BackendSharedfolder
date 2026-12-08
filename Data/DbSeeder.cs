@@ -239,15 +239,22 @@ namespace BackendSharedfolder.Data
 
             // Checklist de trámites: define qué documentos pide cada tipo de persona.
             context.DocumentosRequeridosCatalogo.AddRange(
+                // ── Persona moral ─────────────────────────────────────────────
                 new DocumentoRequeridoCatalogo { Nombre = "Acta constitutiva", TipoPersona = "moral", TipoCampo = "archivo", Orden = 1 },
-                new DocumentoRequeridoCatalogo { Nombre = "Poder notarial del representante", TipoPersona = "moral", TipoCampo = "archivo", Orden = 2 },
-                new DocumentoRequeridoCatalogo { Nombre = "Identificación oficial del representante", TipoPersona = "moral", TipoCampo = "archivo", Orden = 3, VigenciaDias = 365 },
+                new DocumentoRequeridoCatalogo { Nombre = "Constancia de situación fiscal de la empresa", TipoPersona = "moral", TipoCampo = "archivo", Orden = 2 },
+                new DocumentoRequeridoCatalogo { Nombre = "Poder notarial del representante", TipoPersona = "moral", TipoCampo = "archivo", Orden = 3 },
                 new DocumentoRequeridoCatalogo { Nombre = "Comprobante de domicilio fiscal", TipoPersona = "moral", TipoCampo = "archivo", Orden = 4, VigenciaDias = 90 },
-                new DocumentoRequeridoCatalogo { Nombre = "Constancia de situación fiscal", TipoPersona = "moral", TipoCampo = "archivo", Orden = 5, VigenciaDias = 30 },
+                new DocumentoRequeridoCatalogo { Nombre = "INE del representante legal", TipoPersona = "moral", TipoCampo = "archivo", Orden = 5, VigenciaDias = 365 },
+                new DocumentoRequeridoCatalogo { Nombre = "INE del socio", TipoPersona = "moral", TipoCampo = "archivo", Orden = 6, VigenciaDias = 365 },
+                new DocumentoRequeridoCatalogo { Nombre = "Certificado fiel", TipoPersona = "moral", TipoCampo = "archivo", Orden = 7, VigenciaDias = 1095 },
+                new DocumentoRequeridoCatalogo { Nombre = "Constancia de socios", TipoPersona = "moral", TipoCampo = "archivo", Orden = 8, VigenciaDias = 90 },
+                new DocumentoRequeridoCatalogo { Nombre = "Teléfono de la empresa", TipoPersona = "moral", TipoCampo = "texto", Placeholder = "10 dígitos", Orden = 9 },
+                // ── Persona física ────────────────────────────────────────────
                 new DocumentoRequeridoCatalogo { Nombre = "Identificación oficial (INE)", TipoPersona = "fisica", TipoCampo = "archivo", Orden = 1, VigenciaDias = 365 },
                 new DocumentoRequeridoCatalogo { Nombre = "Comprobante de domicilio", TipoPersona = "fisica", TipoCampo = "archivo", Orden = 2, VigenciaDias = 90 },
-                new DocumentoRequeridoCatalogo { Nombre = "Correo electrónico de contacto", TipoPersona = "fisica", TipoCampo = "texto", Placeholder = "nombre@correo.com", Orden = 3 },
-                new DocumentoRequeridoCatalogo { Nombre = "Teléfono de contacto", TipoPersona = "fisica", TipoCampo = "texto", Placeholder = "55 1234 5678", Orden = 4 });
+                new DocumentoRequeridoCatalogo { Nombre = "Certificado fiel", TipoPersona = "fisica", TipoCampo = "archivo", Orden = 3, VigenciaDias = 1095 },
+                new DocumentoRequeridoCatalogo { Nombre = "Teléfono de contacto", TipoPersona = "fisica", TipoCampo = "texto", Placeholder = "10 dígitos", Orden = 4 },
+                new DocumentoRequeridoCatalogo { Nombre = "Correo electrónico de contacto", TipoPersona = "fisica", TipoCampo = "texto", Placeholder = "nombre@correo.com", Orden = 5 });
 
             context.SaveChanges();
 
@@ -339,12 +346,12 @@ namespace BackendSharedfolder.Data
                 FechaModificacion = DateTime.Now.AddDays(-2)
             });
 
-            // 2) Identificación del representante: entregada y vence en 12 días.
-            var (pdfIne, hashIne) = CrearPdf("Identificación oficial del representante.pdf", pdf("INE"), 1);
+            // 2) INE del representante legal: entregada y vence en 12 días.
+            var (pdfIne, hashIne) = CrearPdf("INE del representante legal.pdf", pdf("INE"), 1);
             context.DocumentosTramites.Add(new DocumentoTramite
             {
                 CarpetaId = carpetaMoral.Id,
-                DocumentoRequeridoId = requeridosMoral[2].IdDocumentosRequeridos,
+                DocumentoRequeridoId = requeridosMoral.First(d => d.Nombre.Contains("INE del representante")).IdDocumentosRequeridos,
                 ArchivoId = pdfIne.Id,
                 Status = "present",
                 NombreArchivoOriginal = pdfIne.Nombre,
@@ -364,12 +371,12 @@ namespace BackendSharedfolder.Data
                 FechaModificacion = DateTime.Now.AddDays(-1)
             });
 
-            // 3) Constancia fiscal: vencida hace 5 días y observada (nombre no coincide).
+            // 3) Constancia de situación fiscal: vencida hace 5 días y observada (nombre no coincide).
             var (pdfConstancia, hashConstancia) = CrearPdf("Escritura 2024.pdf", pdf("Constancia"), 1);
             context.DocumentosTramites.Add(new DocumentoTramite
             {
                 CarpetaId = carpetaMoral.Id,
-                DocumentoRequeridoId = requeridosMoral[4].IdDocumentosRequeridos,
+                DocumentoRequeridoId = requeridosMoral.First(d => d.Nombre.Contains("Constancia de situación fiscal")).IdDocumentosRequeridos,
                 ArchivoId = pdfConstancia.Id,
                 Status = "present",
                 NombreArchivoOriginal = pdfConstancia.Nombre,
@@ -389,15 +396,29 @@ namespace BackendSharedfolder.Data
                 FechaModificacion = DateTime.Now.AddDays(-10)
             });
 
-            // Persona física: correo capturado; el resto falta.
+            // Persona física: correo y teléfono capturados; el resto falta.
             context.DocumentosTramites.Add(new DocumentoTramite
             {
                 CarpetaId = carpetaFisica.Id,
-                DocumentoRequeridoId = requeridosFisica.First(d => d.TipoCampo == "texto").IdDocumentosRequeridos,
+                DocumentoRequeridoId = requeridosFisica.First(d => d.Nombre.Contains("Correo")).IdDocumentosRequeridos,
                 Status = "present",
                 ValorTexto = "jovani@findrive.mx",
                 EstadoValidacion = "valido",
                 ResultadoAnalisis = "Texto válido.",
+                FechaSubida = DateTime.Now.AddDays(-1),
+                SubidoPorUsuarioId = 1,
+                FechaCreacion = DateTime.Now.AddDays(-1),
+                FechaModificacion = DateTime.Now.AddDays(-1)
+            });
+
+            context.DocumentosTramites.Add(new DocumentoTramite
+            {
+                CarpetaId = carpetaFisica.Id,
+                DocumentoRequeridoId = requeridosFisica.First(d => d.Nombre.Contains("Teléfono")).IdDocumentosRequeridos,
+                Status = "present",
+                ValorTexto = "5512345678",
+                EstadoValidacion = "valido",
+                ResultadoAnalisis = "Texto válido: teléfono de 10 dígitos.",
                 FechaSubida = DateTime.Now.AddDays(-1),
                 SubidoPorUsuarioId = 1,
                 FechaCreacion = DateTime.Now.AddDays(-1),

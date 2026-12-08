@@ -3153,15 +3153,20 @@ PRINT '--- 3.5 Catálogo de requisitos documentales ---';
 /* Checklist que usa Trámites: qué pide cada tipo de persona y cada cuánto vence. */
 DECLARE @requisitos TABLE (nombre varchar(200), tipo varchar(10), campo varchar(20), ph varchar(200), orden int, vig int);
 INSERT INTO @requisitos (nombre, tipo, campo, ph, orden, vig) VALUES
-    ('Acta constitutiva',                        'moral',  'archivo', NULL,               1, NULL),
-    ('Poder notarial del representante',         'moral',  'archivo', NULL,               2, NULL),
-    ('Identificación oficial del representante', 'moral',  'archivo', NULL,               3, 365),
-    ('Comprobante de domicilio fiscal',          'moral',  'archivo', NULL,               4, 90),
-    ('Constancia de situación fiscal',           'moral',  'archivo', NULL,               5, 30),
-    ('Identificación oficial (INE)',             'fisica', 'archivo', NULL,               1, 365),
-    ('Comprobante de domicilio',                 'fisica', 'archivo', NULL,               2, 90),
-    ('Correo electrónico de contacto',           'fisica', 'texto',   'nombre@correo.com', 3, NULL),
-    ('Teléfono de contacto',                     'fisica', 'texto',   '55 1234 5678',     4, NULL);
+    ('Acta constitutiva',                          'moral',  'archivo', NULL,                1, NULL),
+    ('Constancia de situación fiscal de la empresa','moral',  'archivo', NULL,                2, NULL),
+    ('Poder notarial del representante',           'moral',  'archivo', NULL,                3, NULL),
+    ('Comprobante de domicilio fiscal',            'moral',  'archivo', NULL,                4, 90),
+    ('INE del representante legal',                'moral',  'archivo', NULL,                5, 365),
+    ('INE del socio',                              'moral',  'archivo', NULL,                6, 365),
+    ('Certificado fiel',                           'moral',  'archivo', NULL,                7, 1095),
+    ('Constancia de socios',                       'moral',  'archivo', NULL,                8, 90),
+    ('Teléfono de la empresa',                     'moral',  'texto',   '10 dígitos',        9, NULL),
+    ('Identificación oficial (INE)',               'fisica', 'archivo', NULL,                1, 365),
+    ('Comprobante de domicilio',                   'fisica', 'archivo', NULL,                2, 90),
+    ('Certificado fiel',                           'fisica', 'archivo', NULL,                3, 1095),
+    ('Teléfono de contacto',                       'fisica', 'texto',   '10 dígitos',        4, NULL),
+    ('Correo electrónico de contacto',             'fisica', 'texto',   'nombre@correo.com', 5, NULL);
 
 INSERT INTO dbo.documentos_requeridos_catalogo (nombre, tipo_persona, tipo_campo, placeholder, orden, activo, vigencia_dias, obligatorio)
 SELECT r.nombre, r.tipo, r.campo, r.ph, r.orden, 1, r.vig, 1
@@ -3176,8 +3181,8 @@ GO
 PRINT '--- 3.6 Expedientes de ejemplo ---';
 
 /* Dos expedientes para que Control de Expedientes tenga qué mostrar:
-   - Moral: 3 de 5 requisitos, un documento vencido y uno por vencer (60%).
-   - Física: 1 de 4 requisitos (25%).
+   - Moral: 3 de 9 requisitos, un documento vencido y uno por vencer.
+   - Física: 2 de 5 requisitos (correo y teléfono).
    Los documentos "present" no traen archivo físico: se muestran como entregados y
    se pueden reemplazar subiendo el PDF real desde la pantalla del expediente. */
 DECLARE @propietario int = (SELECT id_usuario FROM dbo.usuarios WHERE nombre_usuario = 'admin');
@@ -3197,11 +3202,9 @@ BEGIN
            '' , NULL, NULL, 0, GETDATE(), @propietario,
            GETDATE(), GETDATE(), v.estado, v.vence
     FROM (VALUES
-        ('Acta constitutiva',                        'present', CAST(NULL AS varchar(500)), 'Acta constitutiva.pdf',                       200, 'application/pdf', 'valido',       CAST(NULL AS datetime)),
-        ('Poder notarial del representante',         'present', NULL,                     'Poder notarial del representante.pdf',        200, 'application/pdf', 'valido',       DATEADD(day, 20, CAST(GETDATE() AS date))),
-        ('Identificación oficial del representante', 'present', NULL,                     'Identificación oficial del representante.pdf',200, 'application/pdf', 'valido',       DATEADD(day, -10, CAST(GETDATE() AS date))),
-        ('Comprobante de domicilio fiscal',          'missing', NULL,                     NULL,                                            0, NULL,              'sin_analizar', NULL),
-        ('Constancia de situación fiscal',           'missing', NULL,                     NULL,                                            0, NULL,              'sin_analizar', NULL)
+        ('Acta constitutiva',                           'present', CAST(NULL AS varchar(500)), 'Acta constitutiva.pdf',                         200, 'application/pdf', 'valido',       CAST(NULL AS datetime)),
+        ('INE del representante legal',                 'present', NULL,                       'INE del representante legal.pdf',               200, 'application/pdf', 'valido',       DATEADD(day, 20, CAST(GETDATE() AS date))),
+        ('Constancia de situación fiscal de la empresa','present', NULL,                       'Escritura 2024.pdf',                            200, 'application/pdf', 'observado',    DATEADD(day, -10, CAST(GETDATE() AS date)))
     ) v(nombre, status, valor, archivo, tamano, mime, estado, vence)
     JOIN dbo.documentos_requeridos_catalogo d ON d.nombre = v.nombre AND d.tipo_persona = 'moral';
 
@@ -3226,8 +3229,9 @@ BEGIN
     FROM (VALUES
         ('Identificación oficial (INE)',   'present', CAST(NULL AS varchar(500)), 'Identificación oficial (INE).pdf', 200, 'application/pdf', 'valido',       DATEADD(day, 300, CAST(GETDATE() AS date))),
         ('Comprobante de domicilio',       'missing', NULL,                     NULL,                                0, NULL,              'sin_analizar', NULL),
-        ('Correo electrónico de contacto', 'missing', NULL,                     NULL,                                0, NULL,              'sin_analizar', NULL),
-        ('Teléfono de contacto',           'missing', NULL,                     NULL,                                0, NULL,              'sin_analizar', NULL)
+        ('Certificado fiel',               'missing', NULL,                     NULL,                                0, NULL,              'sin_analizar', NULL),
+        ('Teléfono de contacto',           'present', '5512345678',             NULL,                                0, NULL,              'valido',       NULL),
+        ('Correo electrónico de contacto', 'present', 'jovani@findrive.mx',     NULL,                                0, NULL,              'valido',       NULL)
     ) v(nombre, status, valor, archivo, tamano, mime, estado, vence)
     JOIN dbo.documentos_requeridos_catalogo d ON d.nombre = v.nombre AND d.tipo_persona = 'fisica';
 

@@ -356,7 +356,7 @@ namespace BackendSharedfolder.Controllers
                         dto.ContenedorAzure, dto.RutaBlobAzure, dto.RutaAzure);
                 }
 
-                string? error = ValidarContenido(documento, tipoCampo);
+                string? error = ValidarContenido(documento, tipoCampo, requerido.Nombre);
                 if (error is not null)
                     return BadRequest(new MensajeDto(error));
 
@@ -390,10 +390,17 @@ namespace BackendSharedfolder.Controllers
                     DifusionGeneral = true
                 });
 
+                var creado = await _context.DocumentosTramites
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(d => d.IdDocumentoTramites == documento.IdDocumentoTramites);
+
                 return CreatedAtAction(nameof(GetPorId), new { id = documento.IdDocumentoTramites }, new
                 {
                     message = "Documento de trámite registrado con éxito.",
-                    id = documento.IdDocumentoTramites
+                    id = documento.IdDocumentoTramites,
+                    fechaVencimiento = creado?.FechaVencimiento,
+                    diasParaVencer = creado?.FechaVencimiento is DateTime f ? (int)(f.Date - DateTime.Today).TotalDays : (int?)null,
+                    vencido = creado?.FechaVencimiento is DateTime v && v.Date < DateTime.Today
                 });
             }
             catch (Exception ex)
@@ -481,8 +488,11 @@ namespace BackendSharedfolder.Controllers
 
                 if (dto.FechaVencimiento.HasValue)
                     documento.FechaVencimiento = dto.FechaVencimiento;
+                else if (dto.ArchivoId.HasValue)
+                    // Archivo nuevo: el vencimiento se recalcula con el OCR y la vigencia.
+                    documento.FechaVencimiento = null;
 
-                string? error = ValidarContenido(documento, tipoCampo);
+                string? error = ValidarContenido(documento, tipoCampo, documento.DocumentoRequerido?.Nombre);
                 if (error is not null)
                     return BadRequest(new MensajeDto(error));
 
@@ -512,7 +522,18 @@ namespace BackendSharedfolder.Controllers
                     DifusionGeneral = true
                 });
 
-                return Ok(new MensajeDto("Documento de trámite actualizado correctamente."));
+                var actualizado = await _context.DocumentosTramites
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(d => d.IdDocumentoTramites == id);
+
+                return Ok(new
+                {
+                    message = "Documento de trámite actualizado correctamente.",
+                    id,
+                    fechaVencimiento = actualizado?.FechaVencimiento,
+                    diasParaVencer = actualizado?.FechaVencimiento is DateTime f ? (int)(f.Date - DateTime.Today).TotalDays : (int?)null,
+                    vencido = actualizado?.FechaVencimiento is DateTime v && v.Date < DateTime.Today
+                });
             }
             catch (Exception ex)
             {
@@ -637,7 +658,7 @@ namespace BackendSharedfolder.Controllers
         /// Valida que un documento marcado como 'present' tenga la información que exige
         /// su tipo de campo. Devuelve null cuando es válido.
         /// </summary>
-        private static string? ValidarContenido(DocumentoTramite documento, string tipoCampo)
+        private static string? ValidarContenido(DocumentoTramite documento, string tipoCampo, string? nombreRequisito = null)
         {
             if (documento.Status != EstadoPresente)
                 return null;
@@ -645,11 +666,43 @@ namespace BackendSharedfolder.Controllers
             if (tipoCampo == TipoCampoTexto && string.IsNullOrWhiteSpace(documento.ValorTexto))
                 return "El documento es de tipo texto: debe capturar el valor antes de marcarlo como entregado.";
 
+            if (tipoCampo == TipoCampoTexto)
+            {
+                string errorFormato = ValidarFormatoTexto(nombreRequisito, documento.ValorTexto);
+                if (errorFormato is not null)
+                    return errorFormato;
+            }
+
             if (tipoCampo != TipoCampoTexto &&
                 string.IsNullOrWhiteSpace(documento.RutaAzure) &&
                 string.IsNullOrWhiteSpace(documento.NombreArchivoOriginal))
             {
                 return "El documento es de tipo archivo: debe adjuntar un archivo antes de marcarlo como entregado.";
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reglas de captura de los datos de texto del expediente: el teléfono se
+        /// guarda con exactamente 10 dígitos y el correo debe tener formato válido.
+        /// </summary>
+        private static string? ValidarFormatoTexto(string? nombreRequisito, string? valor)
+        {
+            string nombre = (nombreRequisito ?? string.Empty).ToLowerInvariant();
+            string texto = (valor ?? string.Empty).Trim();
+
+            if (nombre.Contains("tel"))
+            {
+                string digitos = new string(texto.Where(char.IsDigit).ToArray());
+                if (digitos.Length != 10)
+                    return "El teléfono debe tener exactamente 10 dígitos (solo números).";
+            }
+
+            if (nombre.Contains("correo") || nombre.Contains("email"))
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(texto, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+                    return "El correo electrónico no tiene un formato válido.";
             }
 
             return null;

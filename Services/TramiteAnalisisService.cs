@@ -47,7 +47,9 @@ namespace BackendSharedfolder.Services
             documento.AnalizadoPorUsuarioId = usuarioId;
             documento.HashArchivo = resultado.Hash;
 
-            if (documento.FechaVencimiento is null && resultado.VencimientoSugerido is DateTime sugerida)
+            // La fecha leída por OCR manda sobre la vigencia genérica del catálogo.
+            if (documento.FechaVencimiento is null &&
+                (resultado.VencimientoOcr ?? resultado.VencimientoSugerido) is DateTime sugerida)
                 documento.FechaVencimiento = sugerida;
 
             documento.FechaModificacion = DateTime.Now;
@@ -64,10 +66,11 @@ namespace BackendSharedfolder.Services
                 TipoDetectado = resultado.TipoDetectado,
                 Hash = resultado.Hash,
                 Tamano = resultado.Tamano,
-                VencimientoSugerido = resultado.VencimientoSugerido,
+                VencimientoSugerido = resultado.VencimientoOcr ?? resultado.VencimientoSugerido,
                 FechaVencimiento = documento.FechaVencimiento,
-                Vencido = resultado.Vencido,
-                PorVencer = resultado.PorVencer
+                Vencido = documento.FechaVencimiento is DateTime fv && fv.Date < DateTime.Today,
+                PorVencer = documento.FechaVencimiento is DateTime fp &&
+                            fp.Date >= DateTime.Today && fp.Date <= DateTime.Today.AddDays(30)
             };
         }
 

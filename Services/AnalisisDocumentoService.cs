@@ -18,6 +18,7 @@ namespace BackendSharedfolder.Services
         public string? Hash { get; init; }
         public long Tamano { get; init; }
         public DateTime? VencimientoSugerido { get; init; }
+        public DateTime? VencimientoOcr { get; init; }
         public bool Vencido { get; init; }
         public bool PorVencer { get; init; }
     }
@@ -181,10 +182,35 @@ namespace BackendSharedfolder.Services
 
             // Vigencia.
             int? vigencia = documento.DocumentoRequerido?.VigenciaDias;
+
+            // OCR de vencimiento: en la INE y en la identificación oficial la fecha
+            // impresa es la de vencimiento; en el comprobante de domicilio es la de
+            // emisión, así que se le suman los 3 meses de vigencia.
+            string nombreRequisito = documento.DocumentoRequerido?.Nombre ?? string.Empty;
+            var fechaOcr = ExtraerFechaOcr(contenido, nombreRequisito, out string? tipoFechaOcr);
+            DateTime? vencimientoOcr = null;
+            if (fechaOcr is DateTime detectada)
+            {
+                vencimientoOcr = tipoFechaOcr == "emision" && vigencia is > 0
+                    ? detectada.AddDays(vigencia.Value)
+                    : detectada;
+
+                hallazgos.Add(tipoFechaOcr == "emision"
+                    ? $"OCR: fecha de emisión {detectada:dd/MM/yyyy}; con vigencia de {vigencia} días vence el {vencimientoOcr:dd/MM/yyyy}."
+                    : $"OCR: fecha de vencimiento detectada {vencimientoOcr:dd/MM/yyyy}.");
+
+                if (vencimientoOcr < DateTime.Today)
+                    advertencias.Add($"OCR: el documento está vencido desde el {vencimientoOcr:dd/MM/yyyy}.");
+            }
+
             if (documento.FechaVencimiento is null && vigencia is > 0)
             {
-                vencimientoSugerido = DateTime.Today.AddDays(vigencia.Value);
+                vencimientoSugerido = vencimientoOcr ?? DateTime.Today.AddDays(vigencia.Value);
                 hallazgos.Add($"Vigencia del catálogo: {vigencia} días (vence el {vencimientoSugerido:dd/MM/yyyy}).");
+            }
+            else if (documento.FechaVencimiento is null && vencimientoOcr is not null)
+            {
+                vencimientoSugerido = vencimientoOcr;
             }
 
             bool vencido = documento.FechaVencimiento is DateTime fecha && fecha.Date < DateTime.Today;
@@ -223,9 +249,53 @@ namespace BackendSharedfolder.Services
                 Hash = hash,
                 Tamano = contenido.Length,
                 VencimientoSugerido = vencimientoSugerido,
+                VencimientoOcr = vencimientoOcr,
                 Vencido = vencido,
                 PorVencer = porVencer
             };
+        }
+
+        private static readonly Regex PatronFecha = new(
+            @"\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})\b", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Busca la fecha impresa del documento (OCR simplificado sobre el texto del
+        /// PDF). Para la INE devuelve la fecha de vencimiento (la más lejana); para el
+        /// comprobante de domicilio devuelve la fecha de emisión (la más reciente).
+        /// </summary>
+        private static DateTime? ExtraerFechaOcr(byte[] contenido, string requisito, out string? tipo)
+        {
+            tipo = null;
+            string texto = requisito.ToLowerInvariant();
+            bool esIne = texto.Contains("ine") || texto.Contains("identificaci");
+            bool esDomicilio = texto.Contains("comprobante de domicilio") || texto.Contains("domicilio fiscal");
+            if (!esIne && !esDomicilio) return null;
+
+            // El contenido del PDF se decodifica como Latin-1 para conservar dígitos
+            // aunque el texto esté comprimido; si no hay texto legible no hay OCR.
+            string plano = Encoding.Latin1.GetString(contenido);
+            var fechas = new List<DateTime>();
+            foreach (Match m in PatronFecha.Matches(plano))
+            {
+                if (!int.TryParse(m.Groups[1].Value, out int dia) ||
+                    !int.TryParse(m.Groups[2].Value, out int mes) ||
+                    !int.TryParse(m.Groups[3].Value, out int anio)) continue;
+                if (anio < 100) anio += 2000;
+                if (anio < 2000 || anio > 2100 || mes < 1 || mes > 12 || dia < 1 || dia > 31) continue;
+                try { fechas.Add(new DateTime(anio, mes, dia)); } catch (ArgumentOutOfRangeException) { }
+            }
+
+            if (fechas.Count == 0) return null;
+            var ordenadas = fechas.OrderBy(f => f).ToList();
+            if (esDomicilio)
+            {
+                tipo = "emision";
+                return ordenadas[^1];
+            }
+            tipo = "vencimiento";
+            // La fecha de vencimiento de una INE es la más lejana y posterior a hoy.
+            var futuras = ordenadas.Where(f => f >= DateTime.Today.AddMonths(-1)).ToList();
+            return futuras.Count > 0 ? futuras[^1] : ordenadas[^1];
         }
 
         private static ResultadoAnalisisDocumento AnalizarTexto(DocumentoTramite documento)
@@ -260,10 +330,10 @@ namespace BackendSharedfolder.Services
             if (esTelefono)
             {
                 string digitos = new string(valor.Where(char.IsDigit).ToArray());
-                if (digitos.Length < 10)
-                    advertencias.Add("El teléfono tiene menos de 10 dígitos.");
+                if (digitos.Length != 10)
+                    advertencias.Add("El teléfono debe tener exactamente 10 dígitos.");
                 else
-                    hallazgos.Add("Teléfono con longitud válida.");
+                    hallazgos.Add("Teléfono con 10 dígitos válido.");
             }
 
             return new ResultadoAnalisisDocumento

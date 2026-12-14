@@ -141,6 +141,185 @@ namespace BackendSharedfolder.Controllers
             usuario.UltimoAcceso = DateTime.Now;
             usuario.FechaModificacion = DateTime.Now;
 
+            // Cuenta con doble factor: no se abre la sesión todavía. Se devuelve un token
+            // temporal de 5 minutos y el frontend pide el código de Google Authenticator.
+            if (usuario.TotpHabilitado && !string.IsNullOrWhiteSpace(usuario.TotpSecret))
+            {
+                await _context.SaveChangesAsync();
+                return Ok(new RequiereDobleFactorDto
+                {
+                    TokenTemporal = _jwt.GenerateTokenTemporal(usuario.IdUsuario),
+                    Usuario = usuario.NombreUsuario
+                });
+            }
+
+            var respuesta = await CrearSesionAsync(usuario, identificador);
+            return Ok(respuesta);
+        }
+
+        /// <summary>
+        /// Segundo paso del login: valida el código de 6 dígitos de Google Authenticator
+        /// contra el token temporal y, si es correcto, abre la sesión igual que el login.
+        /// </summary>
+        [HttpPost("login/2fa")]
+        [AllowAnonymous]
+        [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> LoginDobleFactor([FromBody] LoginDobleFactorDto dto)
+        {
+            if (!ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            int? usuarioId = _jwt.ValidarTokenTemporal(dto.TokenTemporal);
+            if (usuarioId is null)
+                return Unauthorized(new MensajeDto("El tiempo para escribir el código expiró. Vuelve a iniciar sesión."));
+
+            var usuario = await _context.Usuarios
+                .Include(u => u.Rol)
+                .Include(u => u.NivelAcceso)
+                .FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+
+            if (usuario is null || !usuario.Activo || usuario.Bloqueado)
+                return Unauthorized(new MensajeDto("La cuenta ya no está habilitada."));
+
+            if (!usuario.TotpHabilitado || string.IsNullOrWhiteSpace(usuario.TotpSecret))
+                return Unauthorized(new MensajeDto("La cuenta no tiene doble factor activo."));
+
+            if (!TotpService.Verificar(usuario.TotpSecret, dto.Codigo))
+            {
+                await RegistrarIntentoAsync(usuario.IdUsuario, usuario.NombreUsuario, false, "Código de doble factor incorrecto");
+                return Unauthorized(new MensajeDto("El código no es válido. Revisa la hora de tu teléfono e inténtalo de nuevo."));
+            }
+
+            usuario.UltimoAcceso = DateTime.Now;
+            usuario.FechaModificacion = DateTime.Now;
+
+            var respuesta = await CrearSesionAsync(usuario, usuario.NombreUsuario);
+            return Ok(respuesta);
+        }
+
+        /// <summary>
+        /// Estado del doble factor del usuario autenticado.
+        /// </summary>
+        [HttpGet("2fa")]
+        [Authorize]
+        [ProducesResponseType(typeof(DobleFactorEstadoDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> EstadoDobleFactor()
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null)
+                return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+            if (usuario is null)
+                return Unauthorized(new MensajeDto("El usuario ya no existe."));
+
+            return Ok(ConstruirEstadoDobleFactor(usuario));
+        }
+
+        /// <summary>
+        /// Genera un secreto nuevo (o reemplaza el anterior) y devuelve la URI otpauth
+        /// para que el frontend pinte el QR. Aún no queda activo: eso pasa en /2fa/activar.
+        /// </summary>
+        [HttpPost("2fa/iniciar")]
+        [Authorize]
+        [ProducesResponseType(typeof(DobleFactorEstadoDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> IniciarDobleFactor()
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null)
+                return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+            if (usuario is null || !usuario.Activo)
+                return Unauthorized(new MensajeDto("La cuenta ya no está habilitada."));
+
+            usuario.TotpSecret = TotpService.GenerarSecreto();
+            usuario.TotpHabilitado = false;
+            usuario.TotpVerificadoEn = null;
+            usuario.FechaModificacion = DateTime.Now;
+            await _context.SaveChangesAsync();
+
+            var estado = ConstruirEstadoDobleFactor(usuario);
+            estado.Secreto = usuario.TotpSecret;
+            estado.Otpauth = TotpService.ConstruirOtpauth(estado.Emisor, estado.Cuenta, usuario.TotpSecret);
+            return Ok(estado);
+        }
+
+        /// <summary>
+        /// Activa el doble factor cuando el usuario demuestra que su app genera los
+        /// códigos correctos para el secreto recién entregado.
+        /// </summary>
+        [HttpPost("2fa/activar")]
+        [Authorize]
+        [ProducesResponseType(typeof(DobleFactorEstadoDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ActivarDobleFactor([FromBody] ActivarDobleFactorDto dto)
+        {
+            if (!ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null)
+                return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+            if (usuario is null || !usuario.Activo)
+                return Unauthorized(new MensajeDto("La cuenta ya no está habilitada."));
+
+            if (string.IsNullOrWhiteSpace(usuario.TotpSecret))
+                return BadRequest(new MensajeDto("Primero genera el código QR para vincular tu app."));
+
+            if (!TotpService.Verificar(usuario.TotpSecret, dto.Codigo))
+                return BadRequest(new MensajeDto("El código no coincide. Verifica la hora de tu teléfono y vuelve a intentarlo."));
+
+            usuario.TotpHabilitado = true;
+            usuario.TotpVerificadoEn = DateTime.Now;
+            usuario.FechaModificacion = DateTime.Now;
+            await _context.SaveChangesAsync();
+
+            return Ok(ConstruirEstadoDobleFactor(usuario));
+        }
+
+        /// <summary>
+        /// Desactiva el doble factor. Exige la contraseña actual para que nadie pueda
+        /// quitarlo desde una sesión abierta sin conocerla.
+        /// </summary>
+        [HttpPost("2fa/desactivar")]
+        [Authorize]
+        [ProducesResponseType(typeof(DobleFactorEstadoDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> DesactivarDobleFactor([FromBody] DesactivarDobleFactorDto dto)
+        {
+            if (!ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null)
+                return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.IdUsuario == usuarioId.Value);
+            if (usuario is null || !usuario.Activo)
+                return Unauthorized(new MensajeDto("La cuenta ya no está habilitada."));
+
+            if (!_hasher.Verify(dto.Contrasena, usuario.ContrasenaHash, out _))
+                return BadRequest(new MensajeDto("La contraseña no es correcta."));
+
+            usuario.TotpHabilitado = false;
+            usuario.TotpSecret = null;
+            usuario.TotpVerificadoEn = null;
+            usuario.FechaModificacion = DateTime.Now;
+            await _context.SaveChangesAsync();
+
+            return Ok(ConstruirEstadoDobleFactor(usuario));
+        }
+
+        /// <summary>
+        /// Crea el token, la fila de tokens y la sesión activa, y deja el intento
+        /// registrado como exitoso. Lo usan el login normal y el segundo paso de 2FA.
+        /// </summary>
+        private async Task<AuthResponseDto> CrearSesionAsync(Usuario usuario, string identificador)
+        {
             var permisos = await ObtenerPermisosModuloAsync(usuario);
             var permisosRecurso = await ObtenerPermisosRecursoAsync(usuario.IdUsuario);
 
@@ -190,8 +369,16 @@ namespace BackendSharedfolder.Controllers
             await RegistrarIntentoAsync(usuario.IdUsuario, identificador, true, null);
             await _context.SaveChangesAsync();
 
-            return Ok(ConstruirRespuesta(usuario, token, refresh, expira, permisos, permisosRecurso, RequiereCambioPassword(usuario)));
+            return ConstruirRespuesta(usuario, token, refresh, expira, permisos, permisosRecurso, RequiereCambioPassword(usuario));
         }
+
+        private static DobleFactorEstadoDto ConstruirEstadoDobleFactor(Usuario usuario) => new()
+        {
+            Habilitado = usuario.TotpHabilitado,
+            VerificadoEn = usuario.TotpVerificadoEn,
+            Emisor = "FinDrive Summa",
+            Cuenta = usuario.CorreoElectronico
+        };
 
         /// <summary>
         /// Renueva el token de acceso usando el refresh token vigente.

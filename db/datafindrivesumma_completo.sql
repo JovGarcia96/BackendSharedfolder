@@ -386,6 +386,9 @@ CREATE TABLE [dbo].[usuarios](
 	[bloqueado] [bit] NOT NULL,
 	[bloqueado_manual] [bit] NOT NULL CONSTRAINT [DF_usuarios_bloqueado_manual] DEFAULT ((0)),
 	[clave_cifrada] [nvarchar](400) NULL,
+	[totp_secret] [nvarchar](64) NULL,
+	[totp_habilitado] [bit] NOT NULL CONSTRAINT [DF_usuarios_totp_habilitado] DEFAULT ((0)),
+	[totp_verificado_en] [datetime] NULL,
 	[ultimo_acceso] [datetime] NULL,
 	[fecha_ultimo_cambio_password] [datetime] NULL,
 	[fecha_creacion] [datetime] NOT NULL,
@@ -3470,4 +3473,27 @@ FROM sys.columns
 WHERE object_id = OBJECT_ID('dbo.niveles_acceso')
   AND name IN ('can_ver', 'can_leer', 'can_descargar', 'can_imprimir', 'can_modificar',
                'can_mover', 'can_copiar', 'can_eliminar', 'can_compartir');
+GO
+
+
+/* =====================================================================================
+   23. DOBLE FACTOR TOTP (2026-12-14)
+   Google Authenticator / Microsoft Authenticator. Compatible con bases existentes.
+   ===================================================================================== */
+
+IF COL_LENGTH('dbo.usuarios', 'totp_secret') IS NULL
+    ALTER TABLE [dbo].[usuarios] ADD [totp_secret] [nvarchar](64) NULL;
+GO
+IF COL_LENGTH('dbo.usuarios', 'totp_habilitado') IS NULL
+    ALTER TABLE [dbo].[usuarios] ADD [totp_habilitado] [bit] NOT NULL
+        CONSTRAINT [DF_usuarios_totp_habilitado] DEFAULT ((0));
+GO
+IF COL_LENGTH('dbo.usuarios', 'totp_verificado_en') IS NULL
+    ALTER TABLE [dbo].[usuarios] ADD [totp_verificado_en] [datetime] NULL;
+GO
+
+SELECT COUNT(*) AS columnas_totp
+FROM sys.columns
+WHERE object_id = OBJECT_ID('dbo.usuarios')
+  AND name IN ('totp_secret', 'totp_habilitado', 'totp_verificado_en');
 GO

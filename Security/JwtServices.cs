@@ -93,6 +93,56 @@ namespace BackendSharedfolder.Security
             => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 
         /// <summary>
+        /// Token de 5 minutos que solo sirve para completar el segundo paso del login.
+        /// No abre la API: lleva el claim "proposito" = "2fa" y no incluye permisos ni
+        /// identificador de sesión, así que ningún endpoint autorizado lo acepta.
+        /// </summary>
+        public string GenerateTokenTemporal(int usuarioId)
+        {
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, usuarioId.ToString()),
+                new Claim("proposito", "2fa")
+            };
+
+            return CrearToken(claims, DateTime.Now.AddMinutes(5));
+        }
+
+        /// <summary>
+        /// Lee el usuario de un token temporal de 2FA. Devuelve null si el token no es
+        /// válido, ya expiró o no es de propósito "2fa".
+        /// </summary>
+        public int? ValidarTokenTemporal(string token)
+        {
+            var handler = new JwtSecurityTokenHandler();
+            var parametros = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = _configuration["Jwt:Issuer"],
+                ValidateAudience = true,
+                ValidAudience = _configuration["Jwt:Audience"],
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!)),
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30)
+            };
+
+            try
+            {
+                var principal = handler.ValidateToken(token, parametros, out _);
+                if (principal.FindFirstValue("proposito") != "2fa")
+                    return null;
+
+                var valor = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+                return int.TryParse(valor, out int id) ? id : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// Fecha de expiración del refresh token (por configuración, 7 días por defecto).
         /// </summary>
         public DateTime ExpiracionRefreshToken

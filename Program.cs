@@ -78,6 +78,21 @@ namespace BackendSharedfolder
                         ValidAudience = builder.Configuration["Jwt:Audience"],
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
                     };
+
+                    // El token temporal del segundo paso del login (proposito = "2fa")
+                    // solo sirve para enviar el código de Google Authenticator; no debe
+                    // abrir ningún endpoint protegido aunque esté firmado y vigente.
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = context =>
+                        {
+                            var proposito = context.Principal?.FindFirst("proposito")?.Value;
+                            if (string.Equals(proposito, "2fa", StringComparison.OrdinalIgnoreCase))
+                                context.Fail("El token de doble factor solo sirve para completar el login.");
+
+                            return Task.CompletedTask;
+                        }
+                    };
                 });
 
             builder.Services.AddCors(options =>

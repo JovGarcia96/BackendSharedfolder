@@ -75,7 +75,25 @@ namespace BackendSharedfolder.Models
         [Column("fecha_modificacion")]
         public DateTime FechaModificacion { get; set; } = DateTime.Now;
 
-        // Navegación 
+        /// <summary>
+        /// Secreto TOTP en Base32 para Google Authenticator. Solo se guarda aquí; el
+        /// código de 6 dígitos se calcula al vuelo en cada inicio de sesión.
+        /// </summary>
+        [MaxLength(64)]
+        [Column("totp_secret")]
+        public string? TotpSecret { get; set; }
+
+        /// <summary>
+        /// true cuando el usuario terminó la activación (ingresó un código correcto).
+        /// Mientras sea false, el login sigue pidiendo solo la contraseña.
+        /// </summary>
+        [Column("totp_habilitado")]
+        public bool TotpHabilitado { get; set; } = false;
+
+        [Column("totp_verificado_en")]
+        public DateTime? TotpVerificadoEn { get; set; }
+
+        // Navegación
 
         [ForeignKey("RolId")]
         public Rol? Rol { get; set; }

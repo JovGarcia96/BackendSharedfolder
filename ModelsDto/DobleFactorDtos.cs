@@ -37,6 +37,12 @@ namespace BackendSharedfolder.ModelsDto
     public class DobleFactorEstadoDto
     {
         public bool Habilitado { get; set; }
+
+        /// <summary>
+        /// true cuando la activación es obligatoria (cuenta nueva o primer ingreso): la
+        /// vista muestra el aviso y no deja entrar a los módulos hasta vincular la app.
+        /// </summary>
+        public bool Obligatorio { get; set; }
         public DateTime? VerificadoEn { get; set; }
         public string? Secreto { get; set; }
         public string? Otpauth { get; set; }

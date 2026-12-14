@@ -44,6 +44,13 @@ namespace BackendSharedfolder.ModelsDto
         /// configurada en Security:DiasCambioPassword). El frontend muestra el aviso.
         /// </summary>
         public bool RequiereCambioPassword { get; set; }
+
+        /// <summary>
+        /// True si la cuenta todavía debe activar el doble factor (usuario nuevo o primer
+        /// inicio de sesión). El frontend lo lleva directo a /seguridad/2fa y bloquea el
+        /// resto de la aplicación hasta que vincule Google Authenticator.
+        /// </summary>
+        public bool RequiereConfigurarDobleFactor { get; set; }
     }
 
     /// <summary>

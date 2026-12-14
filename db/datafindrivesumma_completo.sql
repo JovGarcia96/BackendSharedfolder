@@ -389,6 +389,7 @@ CREATE TABLE [dbo].[usuarios](
 	[totp_secret] [nvarchar](64) NULL,
 	[totp_habilitado] [bit] NOT NULL CONSTRAINT [DF_usuarios_totp_habilitado] DEFAULT ((0)),
 	[totp_verificado_en] [datetime] NULL,
+[totp_obligatorio] [bit] NOT NULL CONSTRAINT [DF_usuarios_totp_obligatorio] DEFAULT ((0)),
 	[ultimo_acceso] [datetime] NULL,
 	[fecha_ultimo_cambio_password] [datetime] NULL,
 	[fecha_creacion] [datetime] NOT NULL,
@@ -3490,10 +3491,17 @@ IF COL_LENGTH('dbo.usuarios', 'totp_habilitado') IS NULL
 GO
 IF COL_LENGTH('dbo.usuarios', 'totp_verificado_en') IS NULL
     ALTER TABLE [dbo].[usuarios] ADD [totp_verificado_en] [datetime] NULL;
+
+IF COL_LENGTH('dbo.usuarios', 'totp_obligatorio') IS NULL
+    ALTER TABLE [dbo].[usuarios] ADD [totp_obligatorio] [bit] NOT NULL
+        CONSTRAINT [DF_usuarios_totp_obligatorio] DEFAULT ((0));
+
+UPDATE [dbo].[usuarios] SET [totp_obligatorio] = 1
+WHERE [ultimo_acceso] IS NULL AND [totp_habilitado] = 0;
 GO
 
 SELECT COUNT(*) AS columnas_totp
 FROM sys.columns
 WHERE object_id = OBJECT_ID('dbo.usuarios')
-  AND name IN ('totp_secret', 'totp_habilitado', 'totp_verificado_en');
+  AND name IN ('totp_secret', 'totp_habilitado', 'totp_verificado_en', 'totp_obligatorio');
 GO

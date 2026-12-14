@@ -93,6 +93,15 @@ namespace BackendSharedfolder.Models
         [Column("totp_verificado_en")]
         public DateTime? TotpVerificadoEn { get; set; }
 
+        /// <summary>
+        /// true cuando el usuario debe activar el doble factor: se marca en el alta de
+        /// la cuenta y en su primer inicio de sesión. Mientras siga en true y el doble
+        /// factor no esté habilitado, el frontend lo lleva directo a /seguridad/2fa y
+        /// no lo deja entrar a los módulos hasta que vincule Google Authenticator.
+        /// </summary>
+        [Column("totp_obligatorio")]
+        public bool TotpObligatorio { get; set; } = false;
+
         // Navegación
 
         [ForeignKey("RolId")]

@@ -462,6 +462,9 @@ namespace BackendSharedfolder.Controllers
                     Avatar = dto.Avatar,
                     Activo = dto.Activo,
                     Bloqueado = false,
+                    // Las cuentas nuevas deben activar Google Authenticator en su primer
+                    // inicio de sesión; al confirmar el código la bandera se limpia sola.
+                    TotpObligatorio = true,
                     FechaUltimoCambioPassword = DateTime.Now,
                     FechaCreacion = DateTime.Now,
                     FechaModificacion = DateTime.Now

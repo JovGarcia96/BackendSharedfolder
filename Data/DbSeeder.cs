@@ -165,6 +165,13 @@ namespace BackendSharedfolder.Data
             context.Usuarios.AddRange(usuarioNotario, usuarioBancoPP, usuarioBancoSP);
             context.SaveChanges();
 
+            // Las cuentas demo ya están "onboardeadas": se les registra un acceso previo
+            // para que no se les exija activar el doble factor en cada arranque. El flujo
+            // obligatorio se prueba con usuarios nuevos creados desde el panel.
+            foreach (var demo in context.Usuarios)
+                demo.UltimoAcceso ??= DateTime.Now;
+            context.SaveChanges();
+
             void AsignarModulos(Usuario usuario, params string[] clavesUsuario)
             {
                 foreach (var clave in clavesUsuario)

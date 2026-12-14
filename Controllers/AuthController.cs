@@ -138,6 +138,13 @@ namespace BackendSharedfolder.Controllers
                 usuario.FechaUltimoCambioPassword = DateTime.Now;
             }
 
+            // Primer inicio de sesión: la cuenta debe activar el doble factor antes de
+            // usar los módulos. Se deja marcado en la base para que también se exija al
+            // recargar la página o renovar el token, no solo en esta respuesta.
+            bool primerIngreso = usuario.UltimoAcceso is null;
+            if (!usuario.TotpHabilitado && (usuario.TotpObligatorio || primerIngreso))
+                usuario.TotpObligatorio = true;
+
             usuario.UltimoAcceso = DateTime.Now;
             usuario.FechaModificacion = DateTime.Now;
 
@@ -275,6 +282,7 @@ namespace BackendSharedfolder.Controllers
 
             usuario.TotpHabilitado = true;
             usuario.TotpVerificadoEn = DateTime.Now;
+            usuario.TotpObligatorio = false;
             usuario.FechaModificacion = DateTime.Now;
             await _context.SaveChangesAsync();
 
@@ -375,6 +383,7 @@ namespace BackendSharedfolder.Controllers
         private static DobleFactorEstadoDto ConstruirEstadoDobleFactor(Usuario usuario) => new()
         {
             Habilitado = usuario.TotpHabilitado,
+            Obligatorio = !usuario.TotpHabilitado && usuario.TotpObligatorio,
             VerificadoEn = usuario.TotpVerificadoEn,
             Emisor = "FinDrive Summa",
             Cuenta = usuario.CorreoElectronico
@@ -553,7 +562,8 @@ namespace BackendSharedfolder.Controllers
                 Usuario = MapearUsuario(usuario),
                 Permisos = permisos,
                 PermisosRecurso = permisosRecurso,
-                RequiereCambioPassword = RequiereCambioPassword(usuario)
+                RequiereCambioPassword = RequiereCambioPassword(usuario),
+                RequiereConfigurarDobleFactor = !usuario.TotpHabilitado && usuario.TotpObligatorio
             });
         }
 
@@ -687,7 +697,8 @@ namespace BackendSharedfolder.Controllers
                 Usuario = MapearUsuario(usuario),
                 Permisos = permisos,
                 PermisosRecurso = permisosRecurso,
-                RequiereCambioPassword = requiereCambioPassword
+                RequiereCambioPassword = requiereCambioPassword,
+                RequiereConfigurarDobleFactor = !usuario.TotpHabilitado && usuario.TotpObligatorio
             };
         }
 

@@ -24,10 +24,23 @@ namespace BackendSharedfolder
             // Proveedor de base de datos:
             // - "SqlServer" (por defecto): cadena cifrada de appsettings.json.
             // - "InMemory": solo para desarrollo/pruebas sin SQL Server; siembra datos mínimos.
+            //   OJO: pierde usuarios y 2FA en cada reinicio.
+            // - "Sqlite": desarrollo/pruebas con archivo local (Database:RutaSqlite). Conserva
+            //   usuarios, contraseñas, doble factor y sesiones entre reinicios. NO usar en producción.
             string proveedor = builder.Configuration["Database:Proveedor"] ?? "SqlServer";
             bool usarInMemory = proveedor.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
+            bool usarSqlite = proveedor.Equals("Sqlite", StringComparison.OrdinalIgnoreCase);
 
-            if (usarInMemory)
+            if (usarSqlite)
+            {
+                string rutaSqlite = builder.Configuration["Database:RutaSqlite"];
+                if (string.IsNullOrWhiteSpace(rutaSqlite))
+                    rutaSqlite = Path.Combine(AppContext.BaseDirectory, "findrive.db");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(rutaSqlite))!);
+                builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                    options.UseSqlite($"Data Source={rutaSqlite}"));
+            }
+            else if (usarInMemory)
             {
                 builder.Services.AddDbContext<ApplicationDbContext>(options =>
                     options.UseInMemoryDatabase("findrive-dev"));
@@ -150,7 +163,7 @@ namespace BackendSharedfolder
 
             var app = builder.Build();
 
-            if (usarInMemory)
+            if (usarInMemory || usarSqlite)
             {
                 using var scope = app.Services.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

@@ -322,6 +322,74 @@ namespace BackendSharedfolder.Controllers
         }
 
         /// <summary>
+        /// Reinicia (borra) el doble factor de una cuenta cuya app ya no sirve:
+        /// teléfono nuevo, app desinstalada o un secreto que no corresponde a la app
+        /// del usuario. Exige usuario y contraseña (el usuario perdió el segundo factor,
+        /// por eso no hay código que pedir). El siguiente inicio de sesión exige la
+        /// activación con un QR nuevo, igual que una cuenta sin doble factor.
+        /// Los intentos fallidos cuentan para el bloqueo por intentos.
+        /// </summary>
+        [HttpPost("2fa/reiniciar")]
+        [AllowAnonymous]
+        [ProducesResponseType(typeof(MensajeDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(MensajeDto), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ReiniciarDobleFactor([FromBody] LoginRequestDto dto)
+        {
+            if (!ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            string identificador = (dto.Usuario ?? string.Empty).Trim();
+            var usuario = await _context.Usuarios
+                .FirstOrDefaultAsync(u => u.NombreUsuario == identificador || u.CorreoElectronico == identificador);
+            if (usuario is null || !usuario.Activo)
+            {
+                await RegistrarIntentoAsync(null, identificador, false, "Usuario no encontrado (reinicio 2FA)");
+                return Unauthorized(new MensajeDto("Usuario y/o contraseña inválidos."));
+            }
+
+            if (usuario.Bloqueado && usuario.BloqueadoManual)
+                return Unauthorized(new MensajeDto("La cuenta está bloqueada. Contacta a soporte técnico."));
+
+            if (usuario.Bloqueado)
+            {
+                var ultimoFallo = await _context.IntentosLogin
+                    .Where(i => i.UsuarioId == usuario.IdUsuario && !i.Exitoso)
+                    .OrderByDescending(i => i.FechaIntento)
+                    .Select(i => (DateTime?)i.FechaIntento)
+                    .FirstOrDefaultAsync();
+                if (ultimoFallo.HasValue && ultimoFallo.Value.AddMinutes(MinutosBloqueo) > DateTime.Now)
+                    return Unauthorized(new MensajeDto($"La cuenta está bloqueada por intentos fallidos. Intente de nuevo en {MinutosBloqueo} minutos."));
+                usuario.Bloqueado = false;
+            }
+
+            if (!_hasher.Verify(dto.Contrasena, usuario.ContrasenaHash, out _))
+            {
+                await RegistrarIntentoAsync(usuario.IdUsuario, identificador, false, "Contraseña incorrecta (reinicio 2FA)");
+                int fallos = await _context.IntentosLogin.CountAsync(i =>
+                    i.UsuarioId == usuario.IdUsuario && !i.Exitoso &&
+                    i.FechaIntento >= DateTime.Now.AddMinutes(-MinutosBloqueo));
+                if (fallos >= MaxIntentos)
+                {
+                    usuario.Bloqueado = true;
+                    usuario.FechaModificacion = DateTime.Now;
+                }
+                await _context.SaveChangesAsync();
+                return Unauthorized(new MensajeDto("Usuario y/o contraseña inválidos."));
+            }
+
+            usuario.TotpHabilitado = false;
+            usuario.TotpSecret = null;
+            usuario.TotpVerificadoEn = null;
+            usuario.TotpObligatorio = true;
+            usuario.FechaModificacion = DateTime.Now;
+            await _context.SaveChangesAsync();
+            await RegistrarIntentoAsync(usuario.IdUsuario, identificador, true, "Doble factor reiniciado por el usuario");
+
+            return Ok(new MensajeDto("Autenticación reiniciada. Inicia sesión de nuevo: escanearás un nuevo código QR con Google Authenticator."));
+        }
+
+        /// <summary>
         /// Crea el token, la fila de tokens y la sesión activa, y deja el intento
         /// registrado como exitoso. Lo usan el login normal y el segundo paso de 2FA.
         /// </summary>

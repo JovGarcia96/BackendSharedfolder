@@ -34,12 +34,14 @@ namespace BackendSharedfolder.Controllers
         private readonly ApplicationDbContext _context;
         private readonly ILogger<NotificacionesController> _logger;
         private readonly EmailSmtpService _email;
+        private readonly IConfiguration _configuration;
 
-        public NotificacionesController(ApplicationDbContext context, ILogger<NotificacionesController> logger, EmailSmtpService email)
+        public NotificacionesController(ApplicationDbContext context, ILogger<NotificacionesController> logger, EmailSmtpService email, IConfiguration configuration)
         {
             _context = context;
             _logger = logger;
             _email = email;
+            _configuration = configuration;
         }
 
         /// <summary>Id del usuario autenticado tomado del claim NameIdentifier.</summary>
@@ -308,6 +310,7 @@ namespace BackendSharedfolder.Controllers
                 // ── Resolución de destinatarios ────────────────────────────────────
                 var destinatarios = new List<int>();
 
+                string? numeroWhatsApp = null;
                 switch (destinatarioTipo)
                 {
                     case "especifico":
@@ -362,8 +365,16 @@ namespace BackendSharedfolder.Controllers
                         // Un grupo de WhatsApp no se resuelve a usuarios internos: se exige
                         // el teléfono/identificador del grupo y queda en estado 'pendiente'
                         // porque no hay proveedor de WhatsApp integrado.
-                        if (string.IsNullOrWhiteSpace(dto.DestinatarioTelefono))
-                            return BadRequest(new MensajeDto("Para un grupo de WhatsApp debe indicar el teléfono o identificador del grupo."));
+                        // Si el formulario no trae número se usa el número principal configurado
+                        // (Notificaciones:WhatsApp:NumeroPrincipal). No hay proveedor de WhatsApp Cloud
+                        // API integrado: el mensaje queda registrado y el frontend abre WhatsApp con el texto.
+                        var numeroBruto = string.IsNullOrWhiteSpace(dto.DestinatarioTelefono)
+                            ? _configuration["Notificaciones:WhatsApp:NumeroPrincipal"]
+                            : dto.DestinatarioTelefono;
+                        numeroWhatsApp = NormalizarTelefono(numeroBruto);
+                        if (numeroWhatsApp is null)
+                            return BadRequest(new MensajeDto("Indique un número de WhatsApp válido (por ejemplo +52 56 1511 6952)."));
+                        dto.DestinatarioTelefono = FormatearTelefono(numeroWhatsApp);
                         break;
                 }
 
@@ -475,13 +486,20 @@ namespace BackendSharedfolder.Controllers
                         });
                 }
 
+                if (numeroWhatsApp is not null)
+                    mensajeRespuesta = $"Mensaje de WhatsApp registrado para {FormatearTelefono(numeroWhatsApp)}.";
+
                 return CreatedAtAction(nameof(GetPorId), new { id = notificacion.IdNotificaciones }, new NotificacionEnvioRespuestaDto
                 {
                     IdNotificaciones = notificacion.IdNotificaciones,
                     Estado = notificacion.Estado,
                     TotalDestinatarios = destinatarios.Count,
                     DestinatariosUsuarioIds = destinatarios,
-                    Mensaje = mensajeRespuesta
+                    Mensaje = mensajeRespuesta,
+                    NumeroWhatsApp = numeroWhatsApp,
+                    UrlWhatsApp = numeroWhatsApp is null
+                        ? null
+                        : $"https://wa.me/{numeroWhatsApp}?text={Uri.EscapeDataString(notificacion.Mensaje)}"
                 });
             }
             catch (Exception ex)
@@ -490,6 +508,27 @@ namespace BackendSharedfolder.Controllers
                 return StatusCode(500, new { message = "Error al crear la notificación.", error = ex.Message });
             }
         }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
+        // Utilidades de teléfono para WhatsApp
+        // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Deja solo dígitos, agrega la lada 52 si vienen 10 dígitos y quita el 1 de móvil antiguo (52 1 xxx).</summary>
+        private static string? NormalizarTelefono(string? numero)
+        {
+            if (string.IsNullOrWhiteSpace(numero)) return null;
+            var digitos = new string(numero.Where(char.IsDigit).ToArray());
+            if (digitos.Length == 10) digitos = "52" + digitos;
+            if (digitos.Length == 13 && digitos.StartsWith("521")) digitos = "52" + digitos.Substring(3);
+            if (digitos.Length < 11 || digitos.Length > 15) return null;
+            return digitos;
+        }
+
+        /// <summary>Da formato legible a un número mexicano de 12 dígitos (+52 xx xxxx xxxx).</summary>
+        private static string FormatearTelefono(string numero) =>
+            numero.StartsWith("52") && numero.Length == 12
+                ? $"+{numero.Substring(0, 2)} {numero.Substring(2, 2)} {numero.Substring(4, 4)} {numero.Substring(8, 4)}"
+                : "+" + numero;
 
         // ═══════════════════════════════════════════════════════════════════════════════
         // PUT: api/Notificaciones/5/leer (marcar como leída)

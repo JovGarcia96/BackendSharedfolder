@@ -81,6 +81,12 @@ namespace BackendSharedfolder.ModelsDto
         public int TotalDestinatarios { get; set; }
         public List<int> DestinatariosUsuarioIds { get; set; } = new();
         public string Mensaje { get; set; } = string.Empty;
+
+        /// <summary>Para WhatsApp: enlace https://wa.me/&lt;número&gt;?text=... con el mensaje listo para enviar.</summary>
+        public string? UrlWhatsApp { get; set; }
+
+        /// <summary>Para WhatsApp: número de destino normalizado (solo dígitos, con lada 52).</summary>
+        public string? NumeroWhatsApp { get; set; }
     }
 
     /// <summary>Resultado de marcar como leídas todas las notificaciones pendientes.</summary>

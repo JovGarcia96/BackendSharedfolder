@@ -21,8 +21,9 @@ namespace BackendSharedfolder.Controllers
     /// cuando el documento es de tipo texto; para documentos de archivo no se inventa
     /// un campo adicional.
     ///
-    /// Un usuario solo ve y modifica documentos de sus propias carpetas, salvo que
-    /// tenga un rol de administrador.
+    /// Un usuario modifica documentos de sus propias carpetas, salvo que tenga un rol de
+    /// administrador o que la carpeta le haya sido compartida con permiso de modificar
+    /// (registrar/actualizar) o eliminar (baja lógica).
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -155,9 +156,14 @@ namespace BackendSharedfolder.Controllers
                 if (!incluirEliminados)
                     query = query.Where(d => !d.Eliminada);
 
-                // Aislamiento por usuario: solo sus carpetas, salvo administradores.
+                // Aislamiento por usuario: sus carpetas y las que le compartieron (permiso ver),
+                // salvo administradores. Los permisos finos se aplican en cada acción.
                 if (!EsAdministrador)
-                    query = query.Where(d => d.Carpeta != null && d.Carpeta.UsuarioPropietarioId == usuarioId.Value);
+                {
+                    var visibles = (await new AccesoRecurso(_context).ConstruirContextoAsync(usuarioId.Value)).CarpetasVisibles;
+                    query = query.Where(d => d.Carpeta != null &&
+                        (d.Carpeta.UsuarioPropietarioId == usuarioId.Value || visibles.Contains(d.CarpetaId)));
+                }
 
                 if (!string.IsNullOrWhiteSpace(tipoTramite))
                 {
@@ -255,7 +261,7 @@ namespace BackendSharedfolder.Controllers
                 if (documento is null || (documento.Eliminada && !EsAdministrador))
                     return NotFound(new MensajeDto("Documento de trámite no encontrado."));
 
-                if (!EsAdministrador && documento.Carpeta?.UsuarioPropietarioId != usuarioId.Value)
+                if (!await PuedeVerCarpetaAsync(documento.Carpeta, usuarioId.Value))
                     return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No tiene acceso a este documento de trámite."));
 
                 return Ok(MapearDocumento(documento));
@@ -302,8 +308,8 @@ namespace BackendSharedfolder.Controllers
                 if (carpeta is null)
                     return NotFound(new MensajeDto("Carpeta de trámite no encontrada."));
 
-                if (!EsAdministrador && carpeta.UsuarioPropietarioId != usuarioId.Value)
-                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No puede registrar documentos en una carpeta ajena."));
+                if (!await PuedeModificarCarpetaAsync(carpeta, usuarioId.Value))
+                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No tiene acceso a este documento: se requiere permiso para modificar la carpeta."));
 
                 var requerido = await _context.DocumentosRequeridosCatalogo
                     .AsNoTracking()
@@ -444,8 +450,8 @@ namespace BackendSharedfolder.Controllers
                 if (documento is null || documento.Eliminada)
                     return NotFound(new MensajeDto("Documento de trámite no encontrado."));
 
-                if (!EsAdministrador && documento.Carpeta?.UsuarioPropietarioId != usuarioId.Value)
-                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No puede modificar un documento de una carpeta ajena."));
+                if (!await PuedeModificarCarpetaAsync(documento.Carpeta, usuarioId.Value))
+                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No tiene acceso a este documento: se requiere permiso de modificar."));
 
                 string tipoCampo = (documento.DocumentoRequerido?.TipoCampo ?? TipoCampoArchivo).Trim().ToLower();
 
@@ -570,8 +576,8 @@ namespace BackendSharedfolder.Controllers
                 if (documento is null || documento.Eliminada)
                     return NotFound(new MensajeDto("Documento de trámite no encontrado."));
 
-                if (!EsAdministrador && documento.Carpeta?.UsuarioPropietarioId != usuarioId.Value)
-                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No puede eliminar un documento de una carpeta ajena."));
+                if (!await PuedeEliminarCarpetaAsync(documento.Carpeta, usuarioId.Value))
+                    return StatusCode(StatusCodes.Status403Forbidden, new MensajeDto("No tiene acceso a este documento: se requiere permiso de eliminar."));
 
                 documento.Eliminada = true;
                 documento.FechaModificacion = DateTime.Now;
@@ -603,6 +609,36 @@ namespace BackendSharedfolder.Controllers
         // ═══════════════════════════════════════════════════════════════════════════════
         // Auxiliares
         // ═══════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>True si el usuario es administrador, dueño o se la compartieron con permiso de ver.</summary>
+        private async Task<bool> PuedeVerCarpetaAsync(Carpeta? carpeta, int usuarioId)
+        {
+            if (carpeta is null) return false;
+            if (EsAdministrador || carpeta.UsuarioPropietarioId == usuarioId) return true;
+            var acceso = await new AccesoRecurso(_context).ObtenerCarpetaAsync(carpeta.Id, usuarioId);
+            return acceso is not null && acceso.PuedeVer;
+        }
+
+        /// <summary>
+        /// True si el usuario es administrador, dueño de la carpeta o se la compartieron
+        /// con permiso efectivo de modificar (ACL: compartición ∩ nivel ∩ rol).
+        /// </summary>
+        private async Task<bool> PuedeModificarCarpetaAsync(Carpeta? carpeta, int usuarioId)
+        {
+            if (carpeta is null) return false;
+            if (EsAdministrador || carpeta.UsuarioPropietarioId == usuarioId) return true;
+            var acceso = await new AccesoRecurso(_context).ObtenerCarpetaAsync(carpeta.Id, usuarioId);
+            return acceso is not null && acceso.PuedeEditar;
+        }
+
+        /// <summary>Igual que <see cref="PuedeModificarCarpetaAsync"/>, con permiso de eliminar.</summary>
+        private async Task<bool> PuedeEliminarCarpetaAsync(Carpeta? carpeta, int usuarioId)
+        {
+            if (carpeta is null) return false;
+            if (EsAdministrador || carpeta.UsuarioPropietarioId == usuarioId) return true;
+            var acceso = await new AccesoRecurso(_context).ObtenerCarpetaAsync(carpeta.Id, usuarioId);
+            return acceso is not null && acceso.PuedeEliminar;
+        }
 
         /// <summary>Busca un archivo vigente (no eliminado) por su id.</summary>
         private async Task<Archivo?> ObtenerArchivoAsync(int archivoId)

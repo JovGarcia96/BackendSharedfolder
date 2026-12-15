@@ -391,6 +391,58 @@ namespace BackendSharedfolder.Controllers
         }
 
         // ═══════════════════════════════════════════════════════════════════════════════
+        // GET: api/Archivos/5/ver
+        // ═══════════════════════════════════════════════════════════════════════════════
+        /// <summary>
+        /// Visualización del contenido (vista previa en el visor de documentos). Exige el
+        /// permiso "ver" (o "leer"), no el de descargar, y responde con Content-Disposition
+        /// inline para que el navegador lo muestre dentro del visor en lugar de guardarlo.
+        /// Deja rastro en el historial del archivo como "visualizado".
+        /// </summary>
+        [HttpGet("{id:int}/ver")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Ver(int id, CancellationToken ct)
+        {
+            int? usuarioId = JwtServices.ObtenerUsuarioId(User);
+            if (usuarioId is null) return Unauthorized(new MensajeDto("Sesión no válida."));
+
+            try
+            {
+                var acceso = await _acceso.ObtenerArchivoAsync(id, usuarioId.Value);
+                if (acceso is null) return NotFound(new MensajeDto("Archivo no encontrado."));
+                if (!acceso.PuedeVer) return Forbidden("No tiene permiso para ver este archivo.");
+
+                var archivo = acceso.Archivo;
+                var contenido = await _almacenamiento.AbrirLecturaAsync(archivo, ct);
+                if (contenido is null)
+                    return NotFound(new MensajeDto("El archivo no está disponible en el almacenamiento."));
+
+                _context.HistorialArchivos.Add(new HistorialArchivo
+                {
+                    ArchivoId = archivo.Id,
+                    UsuarioId = usuarioId.Value,
+                    Accion = "visualizado",
+                    Detalles = $"IP: {IpCliente}",
+                    FechaAccion = DateTime.Now
+                });
+                await _context.SaveChangesAsync();
+
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                Response.Headers["Content-Disposition"] =
+                    $"inline; filename*=UTF-8''{Uri.EscapeDataString(archivo.Nombre ?? "archivo")}";
+
+                return File(contenido, FileStorageService.TipoMimePorExtension(archivo.Extension), enableRangeProcessing: true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al visualizar el archivo {ArchivoId}", id);
+                return StatusCode(500, new MensajeDto("Error interno al abrir el archivo."));
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════════════
         // GET: api/Archivos/5/historial
         // ═══════════════════════════════════════════════════════════════════════════════
         /// <summary>Devuelve el historial de acciones sobre el archivo, más reciente primero.</summary>

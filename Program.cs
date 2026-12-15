@@ -65,6 +65,7 @@ namespace BackendSharedfolder
             builder.Services.AddScoped<BackendSharedfolder.Services.AnalisisDocumentoService>();
             builder.Services.AddScoped<BackendSharedfolder.Services.TramiteAnalisisService>();
             builder.Services.AddScoped<BackendSharedfolder.Services.NotificacionEventoService>();
+            builder.Services.AddScoped<BackendSharedfolder.Services.EmailSmtpService>();
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {

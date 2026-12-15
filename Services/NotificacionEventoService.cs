@@ -56,12 +56,14 @@ namespace BackendSharedfolder.Services
         private readonly ILogger<NotificacionEventoService> _logger;
         private readonly bool _emailConfigurado;
         private readonly bool _whatsappConfigurado;
+        private readonly EmailSmtpService _email;
 
-        public NotificacionEventoService(ApplicationDbContext context, IConfiguration configuration, ILogger<NotificacionEventoService> logger)
+        public NotificacionEventoService(ApplicationDbContext context, IConfiguration configuration, ILogger<NotificacionEventoService> logger, EmailSmtpService email)
         {
             _context = context;
             _logger = logger;
-            _emailConfigurado = !string.IsNullOrWhiteSpace(configuration["Notificaciones:Smtp:Host"]);
+            _email = email;
+            _emailConfigurado = email.Configurado;
             _whatsappConfigurado = !string.IsNullOrWhiteSpace(configuration["Notificaciones:WhatsApp:Token"]);
         }
 
@@ -142,9 +144,24 @@ namespace BackendSharedfolder.Services
                     // ── 3. Canales externos ───────────────────────────────────
                     if (!string.IsNullOrWhiteSpace(usuario.CorreoElectronico))
                     {
-                        _context.NotificacionesCanales.Add(NuevaEntrega(
+                        // Con SMTP configurado el correo se envía de verdad y la entrega
+                        // queda 'enviada' o 'error'; sin SMTP queda 'simulado'.
+                        bool correoEnviado = false;
+                        if (_emailConfigurado && EmailSmtpService.CorreoValido(usuario.CorreoElectronico))
+                        {
+                            var r = await _email.EnviarAsync(usuario.CorreoElectronico!, titulo, mensaje, ct);
+                            correoEnviado = r.Exito;
+                        }
+                        var entrega = NuevaEntrega(
                             notificacion.IdNotificaciones, usuario.IdUsuario, "email",
-                            usuario.CorreoElectronico, _emailConfigurado));
+                            usuario.CorreoElectronico, _emailConfigurado);
+                        if (_emailConfigurado)
+                        {
+                            entrega.Estado = correoEnviado ? "enviada" : "error";
+                            entrega.Intentos = 1;
+                            if (!correoEnviado) entrega.FechaEnvio = null;
+                        }
+                        _context.NotificacionesCanales.Add(entrega);
                         entregas++;
                     }
 

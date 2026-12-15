@@ -3,6 +3,7 @@ using BackendSharedfolder.Data;
 using BackendSharedfolder.Models;
 using BackendSharedfolder.ModelsDto;
 using BackendSharedfolder.Security;
+using BackendSharedfolder.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -28,15 +29,17 @@ namespace BackendSharedfolder.Controllers
     public class NotificacionesController : ControllerBase
     {
         private static readonly string[] TiposValidos = { "app", "email", "whatsapp", "webpush" };
-        private static readonly string[] DestinatariosValidos = { "todos", "especifico", "grupo_whatsapp", "suscritos_push" };
+        private static readonly string[] DestinatariosValidos = { "todos", "especifico", "externo", "grupo_whatsapp", "suscritos_push" };
 
         private readonly ApplicationDbContext _context;
         private readonly ILogger<NotificacionesController> _logger;
+        private readonly EmailSmtpService _email;
 
-        public NotificacionesController(ApplicationDbContext context, ILogger<NotificacionesController> logger)
+        public NotificacionesController(ApplicationDbContext context, ILogger<NotificacionesController> logger, EmailSmtpService email)
         {
             _context = context;
             _logger = logger;
+            _email = email;
         }
 
         /// <summary>Id del usuario autenticado tomado del claim NameIdentifier.</summary>
@@ -348,6 +351,13 @@ namespace BackendSharedfolder.Controllers
                             .ToListAsync();
                         break;
 
+                    case "externo":
+                        // Correo externo: cualquier dirección válida; se entrega por SMTP.
+                        if (!EmailSmtpService.CorreoValido(dto.DestinatarioEmail))
+                            return BadRequest(new MensajeDto("Indique un correo de destino válido (por ejemplo jcastro@moneki.com.mx)."));
+                        dto.DestinatarioEmail = dto.DestinatarioEmail!.Trim();
+                        break;
+
                     case "grupo_whatsapp":
                         // Un grupo de WhatsApp no se resuelve a usuarios internos: se exige
                         // el teléfono/identificador del grupo y queda en estado 'pendiente'
@@ -391,15 +401,87 @@ namespace BackendSharedfolder.Controllers
                 if (destinatarios.Count > 0)
                     await _context.SaveChangesAsync();
 
+                // ── Entrega real por SMTP cuando el canal es email ───────────────
+                string mensajeRespuesta = destinatarios.Count > 0
+                    ? "Notificación creada y entregada a la bandeja de los destinatarios."
+                    : "Notificación registrada; quedó pendiente porque no tiene destinatarios internos.";
+
+                if (tipo == "email")
+                {
+                    // Correos a entregar: el externo indicado y/o los de los usuarios internos.
+                    var correos = new List<(int? usuarioId, string correo)>();
+                    if (!string.IsNullOrWhiteSpace(notificacion.DestinatarioEmail))
+                        correos.Add((destinatarios.Count == 1 ? destinatarios[0] : null, notificacion.DestinatarioEmail!));
+                    if (destinatarios.Count > 0)
+                    {
+                        var internos = await _context.Usuarios.AsNoTracking()
+                            .Where(u => destinatarios.Contains(u.IdUsuario) && u.CorreoElectronico != null && u.CorreoElectronico != "")
+                            .Select(u => new { u.IdUsuario, u.CorreoElectronico })
+                            .ToListAsync();
+                        foreach (var u in internos)
+                            correos.Add((u.IdUsuario, u.CorreoElectronico!));
+                    }
+
+                    // Un mismo correo no se envía dos veces (destinatario indicado = correo del usuario).
+                    correos = correos
+                        .GroupBy(c => c.correo.Trim().ToLowerInvariant())
+                        .Select(g => g.OrderByDescending(c => c.usuarioId.HasValue).First())
+                        .ToList();
+                    int ok = 0, fallos = 0;
+                    string? primerError = null;
+                    foreach (var (usuarioIdDest, correo) in correos)
+                    {
+                        var resultado = await _email.EnviarAsync(correo, notificacion.Titulo, notificacion.Mensaje);
+                        if (resultado.Exito) ok++; else { fallos++; primerError ??= resultado.Mensaje; }
+
+                        // La tabla de canales exige usuario_id (NOT NULL): los correos a
+                        // direcciones externas se reflejan en la notificación misma
+                        // (destinatario_email + estado), sin cambiar el esquema.
+                        if (usuarioIdDest.HasValue)
+                            _context.NotificacionesCanales.Add(new NotificacionCanal
+                            {
+                            NotificacionId = notificacion.IdNotificaciones,
+                            UsuarioId = usuarioIdDest.Value,
+                            Canal = "email",
+                            Destinatario = correo,
+                            Estado = resultado.Exito ? "enviada" : (_email.Configurado ? "error" : "pendiente"),
+                            Intentos = _email.Configurado ? 1 : 0,
+                            FechaCreacion = ahora,
+                            FechaEnvio = resultado.Exito ? DateTime.Now : null
+                        });
+                    }
+
+                    if (correos.Count > 0)
+                    {
+                        notificacion.Estado = ok > 0 ? "enviada" : (_email.Configurado ? "error" : "pendiente");
+                        await _context.SaveChangesAsync();
+
+                        if (ok > 0)
+                            mensajeRespuesta = $"Correo enviado a {string.Join(", ", correos.Select(c => c.correo).Distinct())}." + (fallos > 0 ? $" {fallos} no se pudieron entregar." : "");
+                        else
+                            mensajeRespuesta = !_email.Configurado
+                                ? "El correo quedó registrado, pero no hay servidor SMTP configurado para enviarlo."
+                                : $"No fue posible enviar el correo. {primerError}";
+                    }
+
+                    if (ok == 0 && _email.Configurado)
+                        return StatusCode(StatusCodes.Status502BadGateway, new NotificacionEnvioRespuestaDto
+                        {
+                            IdNotificaciones = notificacion.IdNotificaciones,
+                            Estado = notificacion.Estado,
+                            TotalDestinatarios = destinatarios.Count,
+                            DestinatariosUsuarioIds = destinatarios,
+                            Mensaje = mensajeRespuesta
+                        });
+                }
+
                 return CreatedAtAction(nameof(GetPorId), new { id = notificacion.IdNotificaciones }, new NotificacionEnvioRespuestaDto
                 {
                     IdNotificaciones = notificacion.IdNotificaciones,
                     Estado = notificacion.Estado,
                     TotalDestinatarios = destinatarios.Count,
                     DestinatariosUsuarioIds = destinatarios,
-                    Mensaje = destinatarios.Count > 0
-                        ? "Notificación creada y entregada a la bandeja de los destinatarios."
-                        : "Notificación registrada; quedó pendiente porque no tiene destinatarios internos."
+                    Mensaje = mensajeRespuesta
                 });
             }
             catch (Exception ex)

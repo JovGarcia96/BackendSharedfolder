@@ -138,11 +138,10 @@ namespace BackendSharedfolder.Controllers
                 usuario.FechaUltimoCambioPassword = DateTime.Now;
             }
 
-            // Primer inicio de sesión: la cuenta debe activar el doble factor antes de
-            // usar los módulos. Se deja marcado en la base para que también se exija al
-            // recargar la página o renovar el token, no solo en esta respuesta.
-            bool primerIngreso = usuario.UltimoAcceso is null;
-            if (!usuario.TotpHabilitado && (usuario.TotpObligatorio || primerIngreso))
+            // Toda cuenta sin doble factor activo (nueva, primer ingreso o existente que
+            // aún no lo activó) debe activarlo antes de usar los módulos. Se deja marcado
+            // en la base para que también se exija al recargar la página o renovar el token.
+            if (!usuario.TotpHabilitado)
                 usuario.TotpObligatorio = true;
 
             usuario.UltimoAcceso = DateTime.Now;
